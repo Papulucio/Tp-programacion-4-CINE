@@ -1,48 +1,114 @@
-<div style="padding: 20px; max-width: 600px; margin: 0 auto; font-family: sans-serif;">
-  <h2>Terminal de Control de Empleados</h2>
-  
-  <div style="background: #f8f9fa; border: 2px solid #ccc; padding: 20px; border-radius: 8px;">
-    <h3>Validar Ticket / Código QR</h3>
+<div class="page page--medium">
+  <div class="page-header">
+    <div>
+      <span class="eyebrow">Boletería</span>
+      <h1 class="page-title">Terminal de control</h1>
+      <p class="page-subtitle">Validá entradas y entregas del candy bar escaneando o ingresando el código QR.</p>
+    </div>
+    <span class="chip chip--teal">{{ empleadoEmail }}</span>
+  </div>
 
-    <div style="margin-bottom: 15px;">
-      <label style="margin-right: 15px;">
-        <input type="radio" name="tipo" value="entrada" [(ngModel)]="tipoValidacion" /> Entrada Cine
+  <section class="panel terminal-card scanner-card">
+    <div class="section-head">
+      <h2 class="section-title">Escáner QR</h2>
+      <span class="chip" [class.chip--green]="escaneando" [class.chip--red]="!!errorEscaneo">
+        {{ escaneando ? 'Activo' : 'Detenido' }}
+      </span>
+    </div>
+
+    <div class="scanner-video-wrap" [class.is-active]="escaneando">
+      <video #videoQR class="scanner-video" playsinline muted></video>
+      @if (!escaneando) {
+        <p class="scanner-placeholder">La cámara está detenida. Iniciá el escáner para leer un QR.</p>
+      }
+    </div>
+
+    <p class="scanner-estado" role="status">{{ estadoEscanner }}</p>
+
+    @if (errorEscaneo) {
+      <div class="resultado resultado--error" role="alert">{{ errorEscaneo }}</div>
+    }
+
+    <div class="scanner-actions">
+      <button type="button" class="btn btn--primary" [disabled]="escaneando || iniciando" (click)="iniciarEscaneo()">
+        {{ iniciando ? 'Iniciando...' : 'Iniciar escaneo' }}
+      </button>
+      <button type="button" class="btn btn--ghost" [disabled]="!escaneando || iniciando" (click)="detenerEscaneo()">
+        Detener escaneo
+      </button>
+    </div>
+
+    <p class="scanner-hint">Si el navegador no admite escaneo, podés ingresar el código manualmente en el formulario de abajo.</p>
+  </section>
+
+  <section class="panel terminal-card">
+    <div class="section-head">
+      <h2 class="section-title">Validar código</h2>
+      <span class="chip">Entrada o candy</span>
+    </div>
+
+    <div class="tipo-grid">
+      <label class="tipo-option" [class.is-active]="tipoValidacion === 'entrada'">
+        <input type="radio" name="tipo" value="entrada" [(ngModel)]="tipoValidacion">
+        <span>Entrada cine</span>
       </label>
-      <label>
-        <input type="radio" name="tipo" value="candy" [(ngModel)]="tipoValidacion" /> Entrega Candy Bar
+      <label class="tipo-option" [class.is-active]="tipoValidacion === 'candy'">
+        <input type="radio" name="tipo" value="candy" [(ngModel)]="tipoValidacion">
+        <span>Entrega candy bar</span>
       </label>
     </div>
 
-    <div style="margin-bottom: 15px;">
-      <label style="display: block; margin-bottom: 5px;">Código QR / Manual (Ej: CINE-8823):</label>
-      <input type="text" 
-             [(ngModel)]="codigoIngresado" 
-             placeholder="Escanear o ingresar código..." 
-             style="width: 100%; padding: 10px; font-size: 16px; box-sizing: border-box;" 
-             (keyup.enter)="procesarCodigo()" />
+    <div class="field codigo-field">
+      <label for="codigo">Código QR o manual</label>
+      <input id="codigo" type="text" [(ngModel)]="codigoIngresado" placeholder="Escanear o ingresar código..." (keyup.enter)="procesarCodigo()">
     </div>
 
-    <button (click)="procesarCodigo()" style="width: 100%; padding: 12px; background: #0056b3; color: white; font-size: 16px; border: none; cursor: pointer; border-radius: 4px;">
-      Validar Código
+    <button type="button" class="btn btn--primary btn--block" [disabled]="procesando" (click)="procesarCodigo()">
+      {{ procesando ? 'Validando...' : 'Validar código' }}
     </button>
 
-    <div *ngIf="resultadoMensaje" 
-         [style.background]="esExito ? '#d4edda' : '#f8d7da'" 
-         [style.color]="esExito ? '#155724' : '#721c24'" 
-         style="margin-top: 20px; padding: 15px; border-radius: 4px; font-weight: bold; text-align: center;">
-      {{ resultadoMensaje }}
-    </div>
-  </div>
+    @if (resultadoMensaje) {
+      <div class="resultado" [class.resultado--ok]="esExito" [class.resultado--error]="!esExito" role="status">
+        {{ resultadoMensaje }}
+      </div>
+    }
+  </section>
 
-  <div style="margin-top: 30px;">
-    <h4>Tickets en Sistema para Pruebas:</h4>
-    <ul>
-      <li *ngFor="let t of cineService.getTickets()">
-        <strong>Código:</strong> {{ t.codigoQr }} | 
-        <strong>Película:</strong> {{ t.peliculaNombre }} | 
-        <span>Entrada Usada: <strong>{{ t.validadoEntrada ? 'SÍ' : 'NO' }}</strong></span> | 
-        <span>Candy Entregado: <strong>{{ t.validadoCandy ? 'SÍ' : 'NO' }}</strong></span>
-      </li>
-    </ul>
-  </div>
+  <section class="section">
+    <div class="section-head">
+      <h2 class="section-title">Tickets en el sistema</h2>
+      <span class="chip">{{ cineService.getTickets().length }} registros</span>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Código</th>
+            <th>Película</th>
+            <th>Entrada usada</th>
+            <th>Candy entregado</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (t of cineService.getTickets(); track t.id) {
+            <tr>
+              <td><strong>{{ t.codigoQr }}</strong></td>
+              <td>{{ t.peliculaNombre }}</td>
+              <td>
+                <span class="chip" [class.chip--green]="t.validadoEntrada">{{ t.validadoEntrada ? 'Sí' : 'No' }}</span>
+              </td>
+              <td>
+                <span class="chip" [class.chip--green]="t.validadoCandy">{{ t.validadoCandy ? 'Sí' : 'No' }}</span>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="4" class="text-muted">No hay tickets para probar.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
 </div>

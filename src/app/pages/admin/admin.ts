@@ -11,7 +11,8 @@ import * as XLSX from 'xlsx';
   selector: 'app-admin',
   standalone: true,
   imports: [CommonModule, FormsModule],
-  templateUrl: './admin.html'
+  templateUrl: './admin.html',
+  styleUrl: './admin.css'
 })
 export class AdminComponent implements OnInit {
   cineService = inject(CineService);
@@ -45,6 +46,19 @@ export class AdminComponent implements OnInit {
   peliculaPreventaId: number | null = null;
   precioEspecialPreventa = 3200;
   fechaInicioPreventaStr = '';
+
+  nuevoRolNombre = '';
+  nuevoRolDescripcion = '';
+  permisosSeleccionados: string[] = [];
+  rolSeleccionado = '';
+  usuarioRolId = '';
+  mensajeRoles = '';
+  esExitoRoles = false;
+  accionesPermiso = ['ver', 'crear', 'editar', 'eliminar', 'validar'];
+
+  propuestaMensaje = '';
+  nuevaPeliculaTitulo = '';
+  nuevaPeliculaSinopsis = '';
 
   async ngOnInit() {
     await this.cineService.cargarDatosDesdeSupabase();
@@ -106,6 +120,118 @@ export class AdminComponent implements OnInit {
     return typeof (this.cineService as any).getLogActividad === 'function' 
       ? (this.cineService as any).getLogActividad() 
       : [];
+  }
+
+  get roles() { return this.cineService.getRoles(); }
+  get modulos() { return this.cineService.getModulos(); }
+  get usuarios() { return this.cineService.getPerfiles(); }
+  get propuestasPendientes() { return this.cineService.getPropuestas().filter(p => p.estado === 'pendiente'); }
+  get listasEspera() { return this.cineService.getListasEspera(); }
+
+  clavePermiso(modulo: string, accion: string): string {
+    return `${modulo}:${accion}`;
+  }
+
+  togglePermiso(modulo: string, accion: string): void {
+    const clave = this.clavePermiso(modulo, accion);
+    this.permisosSeleccionados = this.permisosSeleccionados.includes(clave)
+      ? this.permisosSeleccionados.filter(p => p !== clave)
+      : [...this.permisosSeleccionados, clave];
+  }
+
+  cargarPermisosRol(): void {
+    this.permisosSeleccionados = this.cineService.getPermisosRol()
+      .filter(p => p.rol === this.rolSeleccionado && p.permitido)
+      .map(p => this.clavePermiso(p.modulo, p.accion));
+  }
+
+  private permisosComoObjetos() {
+    return this.permisosSeleccionados.map(clave => {
+      const [modulo, accion] = clave.split(':');
+      return { modulo, accion };
+    });
+  }
+
+  async guardarRol(): Promise<void> {
+    const nombre = this.nuevoRolNombre.trim().toLowerCase().replace(/\s+/g, '_');
+    if (!nombre) {
+      this.mensajeRoles = 'Ingresá un nombre para el rol.';
+      this.esExitoRoles = false;
+      return;
+    }
+
+    const res = await this.cineService.crearRol(nombre, this.nuevoRolDescripcion.trim(), this.permisosComoObjetos());
+    this.mensajeRoles = res.mensaje;
+    this.esExitoRoles = res.exito;
+    if (res.exito) {
+      this.rolSeleccionado = nombre;
+      this.nuevoRolNombre = '';
+      this.nuevoRolDescripcion = '';
+    }
+  }
+
+  async guardarPermisosRol(): Promise<void> {
+    if (!this.rolSeleccionado) {
+      this.mensajeRoles = 'Seleccioná un rol.';
+      this.esExitoRoles = false;
+      return;
+    }
+    const res = await this.cineService.actualizarPermisosRol(this.rolSeleccionado, this.permisosComoObjetos());
+    this.mensajeRoles = res.mensaje;
+    this.esExitoRoles = res.exito;
+  }
+
+  async asignarRolSeleccionado(): Promise<void> {
+    if (!this.usuarioRolId || !this.rolSeleccionado) {
+      this.mensajeRoles = 'Seleccioná un usuario y un rol.';
+      this.esExitoRoles = false;
+      return;
+    }
+    const res = await this.cineService.asignarRol(this.usuarioRolId, this.rolSeleccionado);
+    this.mensajeRoles = res.mensaje;
+    this.esExitoRoles = res.exito;
+  }
+
+  async resolverPropuesta(propuestaId: number, aceptar: boolean): Promise<void> {
+    const res = await this.cineService.decidirPropuesta(propuestaId, aceptar);
+    this.propuestaMensaje = res.mensaje;
+    if (res.exito && aceptar) {
+      this.nuevaPeliculaTitulo = res.titulo ?? '';
+      this.nuevaPeliculaSinopsis = res.sinopsis ?? '';
+      document.getElementById('crear-pelicula')?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }
+
+  async crearPeliculaDesdePropuesta(): Promise<void> {
+    if (!this.nuevaPeliculaTitulo.trim()) {
+      this.propuestaMensaje = 'El título es obligatorio.';
+      return;
+    }
+    const creada = await this.cineService.crearPelicula(
+      this.nuevaPeliculaTitulo.trim(),
+      this.nuevaPeliculaSinopsis.trim()
+    );
+    this.propuestaMensaje = creada ? 'Película creada y lista para completar su ficha.' : 'No se pudo crear la película.';
+    if (creada) {
+      this.nuevaPeliculaTitulo = '';
+      this.nuevaPeliculaSinopsis = '';
+    }
+  }
+
+  anchoBarra(cantidad: number, maximo: number): number {
+    return maximo > 0 ? Math.max(4, Math.round((cantidad / maximo) * 100)) : 0;
+  }
+
+  get maximoSemana(): number {
+    return Math.max(1, ...this.peliculasMasVistasSemana.map((i: { cantidad?: number }) => Number(i.cantidad) || 0));
+  }
+
+  get maximoMes(): number {
+    return Math.max(1, ...this.peliculasMasVistasMes.map((i: { cantidad?: number }) => Number(i.cantidad) || 0));
+  }
+
+  get maximoCandy(): number {
+    return Math.max(1, Number(this.productoCandyMasVendido?.cantidad) || 0);
   }
 
   cargarProductos() {

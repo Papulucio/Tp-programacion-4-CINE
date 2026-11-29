@@ -1,0 +1,105 @@
+<section class="mapa-cine">
+  <header class="cabecera">
+    <div>
+      <span class="eyebrow">Mapa general</span>
+      <h1 class="titulo">Salas del cine</h1>
+      <p class="subtitulo">Disposición de butacas activas y funciones vigentes en cada sala.</p>
+    </div>
+    <button type="button" class="boton" (click)="recargar()">Actualizar mapa</button>
+  </header>
+
+  <div class="leyenda" aria-label="Leyenda de butacas">
+    <span class="leyenda__item"><i class="muestra muestra--estandar"></i> Estándar</span>
+    <span class="leyenda__item"><i class="muestra muestra--accesible"></i> Accesible</span>
+    <span class="leyenda__item"><i class="muestra muestra--vip"></i> VIP</span>
+    <span class="leyenda__item"><i class="muestra muestra--ocupada"></i> Ocupada</span>
+  </div>
+
+  @if (estado() === 'cargando') {
+    <div class="estado" role="status">
+      <span class="cargando"></span>
+      <strong>Cargando el mapa de salas…</strong>
+    </div>
+  } @else if (estado() === 'error' || estado() === 'vacio') {
+    <div class="estado estado--aviso" role="status">
+      <strong>{{ mensajeEstado() }}</strong>
+      <button type="button" class="boton" (click)="recargar()">Reintentar</button>
+    </div>
+  } @else {
+    @if (aviso()) {
+      <div class="aviso" role="status">{{ aviso() }}</div>
+    }
+
+    <div class="resumen">
+      <div class="resumen__dato"><strong>{{ totalSalas }}</strong><span>Salas activas</span></div>
+      <div class="resumen__dato"><strong>{{ totalButacas }}</strong><span>Butacas activas</span></div>
+      <div class="resumen__dato"><strong>{{ totalFunciones }}</strong><span>Funciones activas</span></div>
+      <div class="resumen__dato"><strong>{{ totalOcupadas }}</strong><span>Butacas ocupadas</span></div>
+    </div>
+
+    <div class="salas">
+      @for (sala of salas(); track sala.id) {
+        <article class="sala">
+          <div class="sala__cabecera">
+            <div>
+              <span class="eyebrow">Sala {{ sala.id }}</span>
+              <h2>{{ sala.nombre }}</h2>
+            </div>
+            <span class="chip">{{ sala.total }} butacas</span>
+          </div>
+
+          <div class="conteos">
+            <span><i class="muestra muestra--estandar"></i> {{ sala.estandar }} estándar</span>
+            <span><i class="muestra muestra--accesible"></i> {{ sala.accesible }} accesible</span>
+            <span><i class="muestra muestra--vip"></i> {{ sala.vip }} VIP</span>
+            @if (sala.ocupadas) {
+              <span><i class="muestra muestra--ocupada"></i> {{ sala.ocupadas }} ocupada(s)</span>
+            }
+          </div>
+
+          <div class="plano">
+            <div class="pantalla">PANTALLA</div>
+            <div class="plano__scroll">
+              @for (fila of sala.filas; track fila.nombre) {
+                <div class="fila" [style.grid-template-columns]="'1.3rem repeat(' + sala.columnas + ', minmax(0, 1fr))'">
+                  <span class="fila__nombre">{{ fila.nombre }}</span>
+                  @for (celda of fila.butacas; track celda.id) {
+                    <span
+                      class="asiento"
+                      [class.asiento--estandar]="celda.tipo === 'estandar'"
+                      [class.asiento--accesible]="celda.tipo === 'accesible'"
+                      [class.asiento--vip]="celda.tipo === 'vip'"
+                      [class.asiento--ocupada]="celda.ocupada"
+                      [class.asiento--pasillo]="celda.bloque === 'center' || celda.bloque === 'right'"
+                      [title]="celda.numero + ' · ' + celda.tipo + (celda.ocupada ? ' · ocupada' : ' · disponible')"
+                    ></span>
+                  }
+                </div>
+              }
+            </div>
+          </div>
+
+          <div class="funciones">
+            <h3>Funciones activas</h3>
+            @if (sala.funciones.length) {
+              <ul class="funciones__lista">
+                @for (funcion of sala.funciones; track funcion.id) {
+                  <li>
+                    <span class="funcion__hora">{{ funcion.hora }}</span>
+                    <span class="funcion__pelicula">{{ funcion.titulo }}</span>
+                    <span class="funcion__detalle">{{ funcion.formato }} · {{ funcion.idioma }} · ${{ funcion.precio }}</span>
+                    @if (funcion.dias) {
+                      <span class="funcion__dias">{{ funcion.dias }}</span>
+                    }
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="sin-datos">Sin funciones activas registradas para esta sala.</p>
+            }
+          </div>
+        </article>
+      }
+    </div>
+  }
+</section>

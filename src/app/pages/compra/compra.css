@@ -1,0 +1,268 @@
+:host {
+  display: block;
+}
+
+.compra-page {
+  width: min(1240px, 100%);
+}
+
+.back-link {
+  display: inline-block;
+  margin-bottom: 16px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.back-link:hover {
+  color: var(--gold-soft);
+}
+
+.compra-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  align-items: start;
+  gap: 22px;
+}
+
+.compra-main {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  min-width: 0;
+}
+
+.review-form__grid {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: 14px;
+  margin: 18px 0 14px;
+}
+
+.reviews-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 230px;
+  overflow-y: auto;
+  margin-top: 18px;
+  padding-right: 4px;
+}
+
+.review-item {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.review-item__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.funciones-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+}
+
+.funcion-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 15px;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--text);
+  transition: border-color var(--transition), background var(--transition), transform var(--transition);
+}
+
+.funcion-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(245, 182, 66, 0.4);
+}
+
+.funcion-card.is-active {
+  border-color: var(--gold);
+  background: rgba(245, 182, 66, 0.12);
+  box-shadow: 0 0 0 1px rgba(245, 182, 66, 0.18);
+}
+
+.funcion-card__top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.funcion-card__schedule {
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.funcion-card__price {
+  color: var(--gold-soft);
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+.item-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.item-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 11px 13px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.quantity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 800;
+}
+
+.quantity__btn {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.quantity__btn:hover {
+  border-color: var(--gold);
+  color: var(--gold-soft);
+}
+
+.cupon-row {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.summary {
+  position: sticky;
+  top: 92px;
+}
+
+.summary__card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.summary__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.summary__row strong {
+  color: var(--text);
+}
+
+.summary__payment {
+  margin-top: 4px;
+}
+
+.summary__total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 14px;
+  background: rgba(245, 182, 66, 0.1);
+  border: 1px solid rgba(245, 182, 66, 0.24);
+}
+
+.summary__total span {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.summary__total strong {
+  color: var(--gold-soft);
+  font-size: 1.7rem;
+  letter-spacing: -0.03em;
+}
+
+.summary__hint {
+  color: var(--muted);
+  font-size: 0.74rem;
+  text-align: center;
+}
+
+.modal__code {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin: 24px 0;
+  padding: 20px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.modal__code span {
+  color: var(--muted);
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.modal__code strong {
+  color: var(--gold-soft);
+  font-size: 1.35rem;
+  letter-spacing: 0.08em;
+  word-break: break-all;
+}
+
+.lista-espera-compra {
+  margin-top: 16px;
+}
+
+@media (max-width: 1000px) {
+  .compra-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .summary {
+    position: static;
+  }
+}
+
+@media (max-width: 620px) {
+  .review-form__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .cupon-row {
+    flex-direction: column;
+  }
+}

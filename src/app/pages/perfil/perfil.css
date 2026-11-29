@@ -1,0 +1,58 @@
+:host {
+  display: block;
+}
+
+.stats-grid {
+  margin-bottom: 30px;
+}
+
+.stat-card small {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.notification-item {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.notification-item:last-child {
+  border-bottom: 0;
+}
+
+.tickets-list,
+.grid--cards {
+  gap: 14px;
+}
+
+.ticket-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.ticket-row h3 {
+  margin-bottom: 6px;
+}
+
+.ticket-row__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.reward-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: center;
+}
+
+.reward-card p {
+  margin-top: auto;
+  font-weight: 800;
+}

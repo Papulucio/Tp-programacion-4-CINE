@@ -1,59 +1,86 @@
-<div class="pantalla-cine">PANTALLA</div>
-
-@if (!esAptoParaEdad) {
-  <div class="alerta-edad" style="background-color: #fff3cd; color: #856404; padding: 10px; border-radius: 5px; margin-bottom: 15px;">
-    ⚠️ Película con restricción (+{{ peliculaActual?.clasificacion_edad || 18 }} años). Recuerde que menores deben ir acompañados por un adulto.
+<div class="mapa-panel">
+  <div class="mapa-header">
+    <div>
+      <h3>Mapa de la sala</h3>
+      <p class="text-muted">20 filas (A–T) · columnas 4 / 20 / 4 · actualización en tiempo real</p>
+    </div>
+    <span class="chip chip--green">{{ butacasSeleccionadas().length }} seleccionadas</span>
   </div>
-} @else {
-  <div class="alerta-edad" style="background-color: #d4edda; color: #155724; padding: 10px; border-radius: 5px; margin-bottom: 15px;">
-    ✓ Edad verificada (+{{ peliculaActual?.clasificacion_edad || 18 }} años). Sos mayor de edad para ver esta película.
-  </div>
-}
 
-<div class="mapa-sala">
-  @for (fila of filas; track fila) {
-    <div class="fila-asientos" 
-         [class.fila-discapacidad]="esFilaDiscapacidad(fila)"
-         [class.fila-vip]="esFilaVIP(fila)">
-      
-      <span class="letra-fila">{{ fila }}</span>
-
-      <div class="bloque-columnas">
-        @for (col of obtenerColumnasPorFila(fila).colIzquierda; track col) {
-          <button 
-            [class.ocupada]="butacasOcupadas().includes(fila + '-' + col)"
-            [class.discapacidad]="esFilaDiscapacidad(fila)"
-            [class.vip]="esFilaVIP(fila)"
-            (click)="seleccionarButaca(fila, col)">
-            {{ col }}
-          </button>
-        }
-      </div>
-
-      <div class="bloque-columnas centro">
-        @for (col of obtenerColumnasPorFila(fila).colCentro; track col) {
-          <button 
-            [class.ocupada]="butacasOcupadas().includes(fila + '-' + col)"
-            [class.discapacidad]="esFilaDiscapacidad(fila)"
-            [class.vip]="esFilaVIP(fila)"
-            (click)="seleccionarButaca(fila, col)">
-            {{ col }}
-          </button>
-        }
-      </div>
-
-      <div class="bloque-columnas">
-        @for (col of obtenerColumnasPorFila(fila).colDerecha; track col) {
-          <button 
-            [class.ocupada]="butacasOcupadas().includes(fila + '-' + col)"
-            [class.seleccionada]="isSeleccionada(fila, col)"
-            [class.discapacidad]="esFilaDiscapacidad(fila)"
-            [class.vip]="esFilaVIP(fila)"
-            (click)="seleccionarButaca(fila, col)">
-            {{ col }}
-          </button>
-        }
-      </div>
+  @if (!esAptoParaEdad) {
+    <div class="alert alert--warning" role="alert">
+      Esta película es para mayores de {{ clasificacionEdad }} años. Ingresá con un perfil que acredite la edad para seleccionar butacas.
     </div>
   }
+
+  <div class="leyenda">
+    <span class="leyenda__item"><i class="seat-chip seat-chip--libre"></i> Disponible</span>
+    <span class="leyenda__item"><i class="seat-chip seat-chip--ocupada"></i> Ocupada</span>
+    <span class="leyenda__item"><i class="seat-chip seat-chip--discapacidad"></i> Accesible (J/K)</span>
+    <span class="leyenda__item"><i class="seat-chip seat-chip--vip"></i> VIP (R/S/T)</span>
+    <span class="leyenda__item"><i class="seat-chip seat-chip--seleccionada"></i> Seleccionada</span>
+  </div>
+
+  <div class="mapa-scroll">
+    <div class="pantalla">PANTALLA</div>
+
+    <div class="butacas-grid">
+      @for (fila of filas; track fila) {
+        <div class="fila" [class.fila--adaptada]="esFilaDiscapacidad(fila)" [class.fila--vip]="esFilaVIP(fila)">
+          <span class="fila__numero">{{ fila }}</span>
+
+          @for (n of obtenerColumnasPorFila(fila).colIzquierda; track n) {
+            <button
+              type="button"
+              class="butaca"
+              [class.ocupada]="butacasOcupadas().includes(fila + '-' + n)"
+              [class.discapacidad]="esFilaDiscapacidad(fila)"
+              [class.vip]="esFilaVIP(fila)"
+              [class.seleccionada]="isSeleccionada(fila, n)"
+              [disabled]="butacasOcupadas().includes(fila + '-' + n)"
+              [attr.aria-label]="'Fila ' + fila + ', butaca ' + n"
+              [title]="'Fila ' + fila + ' · Butaca ' + n"
+              (click)="seleccionarButaca(fila, n)">{{ n }}</button>
+          }
+
+          <span class="fila__pasillo"></span>
+
+          @for (n of obtenerColumnasPorFila(fila).colCentro; track n) {
+            <button
+              type="button"
+              class="butaca"
+              [class.ocupada]="butacasOcupadas().includes(fila + '-' + n)"
+              [class.discapacidad]="esFilaDiscapacidad(fila)"
+              [class.vip]="esFilaVIP(fila)"
+              [class.seleccionada]="isSeleccionada(fila, n)"
+              [disabled]="butacasOcupadas().includes(fila + '-' + n)"
+              [attr.aria-label]="'Fila ' + fila + ', butaca ' + n"
+              [title]="'Fila ' + fila + ' · Butaca ' + n"
+              (click)="seleccionarButaca(fila, n)">{{ n }}</button>
+          }
+
+          <span class="fila__pasillo"></span>
+
+          @for (n of obtenerColumnasPorFila(fila).colDerecha; track n) {
+            <button
+              type="button"
+              class="butaca"
+              [class.ocupada]="butacasOcupadas().includes(fila + '-' + n)"
+              [class.discapacidad]="esFilaDiscapacidad(fila)"
+              [class.vip]="esFilaVIP(fila)"
+              [class.seleccionada]="isSeleccionada(fila, n)"
+              [disabled]="butacasOcupadas().includes(fila + '-' + n)"
+              [attr.aria-label]="'Fila ' + fila + ', butaca ' + n"
+              [title]="'Fila ' + fila + ' · Butaca ' + n"
+              (click)="seleccionarButaca(fila, n)">{{ n }}</button>
+          }
+        </div>
+      }
+    </div>
+  </div>
+
+  <div class="mapa-footer">
+    <span>Las filas J y K están adaptadas para personas con discapacidad.</span>
+    <span>Las filas R, S y T son VIP y tienen un cargo adicional.</span>
+  </div>
 </div>

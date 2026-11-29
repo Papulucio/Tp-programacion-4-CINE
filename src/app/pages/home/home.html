@@ -1,77 +1,107 @@
-<div style="padding: 20px; font-family: sans-serif;">
-  @if (mensaje) {
-    <p style="padding: 10px; background: #e8f5e9; border-radius: 6px;">{{ mensaje }}</p>
-  }
+<section class="hero">
+  <div class="hero__content">
+    <span class="eyebrow">Cartelera 2026</span>
+    <h1 class="hero__title">Tu próxima gran historia empieza acá.</h1>
+    <p class="page-subtitle">Elegí tu película, reservá butacas en tiempo real y sumá candy bar a la experiencia.</p>
+    <div class="hero__actions">
+      <a class="btn btn--primary" href="#catalogo">Ver cartelera</a>
+      <button type="button" class="btn btn--ghost" (click)="activarNotificaciones()">Activar notificaciones</button>
+      <button type="button" class="btn btn--ghost" (click)="proponerPelicula()">Proponer película</button>
+    </div>
+  </div>
+  <div class="hero__art" aria-hidden="true">
+    <span class="hero__ring"></span>
+    <span class="hero__seat hero__seat--one"></span>
+    <span class="hero__seat hero__seat--two"></span>
+    <span class="hero__seat hero__seat--three"></span>
+  </div>
+</section>
 
-  <div style="display: flex; gap: 10px; margin-bottom: 20px;">
-    <button (click)="activarNotificaciones()" style="padding: 8px 12px; cursor: pointer;">🔔 Activar notificaciones</button>
-    <button (click)="proponerPelicula()" style="padding: 8px 12px; cursor: pointer;">💡 Proponer película</button>
+@if (mensaje) {
+  <div class="alert alert--success" role="status">{{ mensaje }}</div>
+}
+
+<section class="section">
+  <div class="section-head">
+    <h2 class="section-title">Las más vistas</h2>
+    <span class="chip chip--gold">Top 3 de la semana</span>
   </div>
 
-  <!-- LAS 3 PELÍCULAS MÁS VENDIDAS -->
-  <h2>🔥 Las 3 Películas Más Vendidas</h2>
-  <div style="display: flex; gap: 20px; margin-bottom: 30px;">
+  <div class="grid grid--3">
     @for (pelicula of cineService.peliculasMasVendidas(); track pelicula.id) {
-      <div style="border: 2px solid #ffc107; padding: 15px; border-radius: 8px; width: 220px; background: #fff8e1;">
-        <img [src]="pelicula.imagenUrl" [alt]="pelicula.nombre" style="width: 100%; border-radius: 4px;" />
-        <h3>{{ pelicula.nombre }}</h3>
-        <p><strong>Formato:</strong> {{ pelicula.formato }} | {{ pelicula.idioma }}</p>
-        <p>⭐ Promedio: {{ obtenerDetallesResenia(pelicula.id).promedio }}</p>
-      </div>
+      <article class="movie-card highlight-card">
+        <img class="movie-poster" [src]="pelicula.imagenUrl" [alt]="pelicula.nombre">
+        <div class="movie-body">
+          <span class="chip chip--gold">Destacada</span>
+          <h3 class="movie-title">{{ pelicula.nombre }}</h3>
+          <p class="movie-synopsis">{{ pelicula.sinopsis }}</p>
+          <div class="movie-meta">
+            <span>{{ pelicula.formato }} · {{ pelicula.idioma }}</span>
+            <span class="rating">{{ obtenerDetallesResenia(pelicula.id).promedio }}</span>
+          </div>
+          <a class="btn btn--primary btn--block btn--sm" [routerLink]="['/compra', pelicula.id]">Sacar entradas</a>
+        </div>
+      </article>
     }
   </div>
+</section>
 
-  <hr />
+<section class="section">
+  <div class="section-head">
+    <h2 class="section-title">Próximamente</h2>
+    <span class="chip chip--teal">Estrenos programados</span>
+  </div>
 
-  <!-- SECCIÓN PRÓXIMAMENTE Y ALERTAS (NUEVO REQUERIMIENTO) -->
-  <h2>⏳ Próximamente en Cartelera</h2>
-  <div style="display: flex; gap: 20px; margin-bottom: 30px; flex-wrap: wrap;">
+  <div class="grid grid--cards">
     @for (pelicula of peliculasProximas; track pelicula.id) {
-      <div style="border: 2px dashed #17a2b8; padding: 15px; border-radius: 8px; width: 220px; background: #e8f4f8;">
-        <img [src]="pelicula.imagenUrl" [alt]="pelicula.nombre" style="width: 100%; border-radius: 4px;" />
-        <h3>{{ pelicula.nombre }}</h3>
-        <p>{{ pelicula.sinopsis }}</p>
-        <p>🏷️ {{ pelicula.generos.join(', ') }}</p>
-        <button 
-          (click)="activarAlerta(pelicula)"
-          style="width: 100%; padding: 8px; background-color: #17a2b8; color: white; border: none; border-radius: 4px; cursor: pointer;">
-          🔔 Activar Alerta
-        </button>
-      </div>
+      <article class="movie-card upcoming-card">
+        <img class="movie-poster" [src]="pelicula.imagenUrl" [alt]="pelicula.nombre">
+        <div class="movie-body">
+          <h3 class="movie-title">{{ pelicula.nombre }}</h3>
+          <p class="movie-synopsis">{{ pelicula.sinopsis }}</p>
+          <div class="chip-list">
+            @for (genero of pelicula.generos; track genero) {
+              <span class="chip">{{ genero }}</span>
+            }
+          </div>
+          <button type="button" class="btn btn--secondary btn--block btn--sm" (click)="activarAlerta(pelicula)">Activar alerta</button>
+        </div>
+      </article>
     } @empty {
-      <p style="color: #666; font-style: italic;">No hay estrenos próximos programados por el momento.</p>
+      <p class="empty-state">No hay estrenos próximos programados por el momento.</p>
     }
   </div>
+</section>
 
-  <hr />
+<section class="section">
+  <div class="section-head">
+    <h2 class="section-title">Preventa</h2>
+    <span class="chip chip--green">Precios especiales</span>
+  </div>
 
-  <h2>🎫 Preventa</h2>
-  <div style="display: flex; gap: 20px; margin-bottom: 30px; flex-wrap: wrap;">
+  <div class="grid grid--cards">
     @for (pelicula of peliculasEnPreventa; track pelicula.id) {
-      <div style="border: 1px solid #1976d2; padding: 15px; border-radius: 8px; width: 220px;">
-        <h3>{{ pelicula.nombre }}</h3>
-        <p>Estreno: {{ pelicula.fechaEstreno }}</p>
-        <p>💲 Precio preventa: ${{ pelicula.precioPreventa }}</p>
-        <a [routerLink]="['/compra', pelicula.id]">Reservar entradas</a>
-      </div>
+      <article class="panel panel--accent presale-card">
+        <h3 class="movie-title">{{ pelicula.nombre }}</h3>
+        <p class="text-muted">Estreno: {{ pelicula.fechaEstreno }}</p>
+        <p class="presale-card__price">${{ pelicula.precioPreventa }}</p>
+        <a class="btn btn--secondary btn--block btn--sm" [routerLink]="['/compra', pelicula.id]">Reservar entradas</a>
+      </article>
     } @empty {
-      <p style="color: #666; font-style: italic;">No hay preventas activas.</p>
+      <p class="empty-state">No hay preventas activas.</p>
     }
   </div>
+</section>
 
-  <hr />
+<section class="section" id="catalogo">
+  <div class="section-head">
+    <h2 class="section-title">Catálogo completo</h2>
+    <span class="chip">Buscá por título o género</span>
+  </div>
 
-  <!-- CATÁLOGO DE PELÍCULAS -->
-  <h2>🎬 Catálogo de Películas</h2>
-  <div style="display: flex; gap: 15px; margin-bottom: 20px;">
-    <input 
-      type="text" 
-      [(ngModel)]="busquedaTexto" 
-      placeholder="Buscar película..." 
-      style="padding: 8px; width: 250px;" 
-    />
-
-    <select [(ngModel)]="generoSeleccionado" style="padding: 8px;">
+  <div class="toolbar catalog-toolbar">
+    <input type="search" [(ngModel)]="busquedaTexto" placeholder="Buscar película..." aria-label="Buscar película">
+    <select [(ngModel)]="generoSeleccionado" aria-label="Filtrar por género">
       <option value="">Todos los géneros</option>
       @for (genero of generosDisponibles; track genero) {
         <option [value]="genero">{{ genero }}</option>
@@ -79,25 +109,23 @@
     </select>
   </div>
 
-  <div style="display: flex; flex-wrap: wrap; gap: 20px;">
+  <div class="grid grid--cards">
     @for (pelicula of peliculasFiltradas; track pelicula.id) {
-      <div style="border: 1px solid #ccc; padding: 15px; border-radius: 8px; width: 220px;">
-        <img [src]="pelicula.imagenUrl" [alt]="pelicula.nombre" style="width: 100%; border-radius: 4px;" />
-        <h3>{{ pelicula.nombre }}</h3>
-        <p>{{ pelicula.sinopsis }}</p>
-        <p>⏱️ {{ pelicula.duracionMinutos }} min</p>
-        <p>🏷️ {{ pelicula.generos.join(', ') }}</p>
-        <p>⭐ Promedio: {{ obtenerDetallesResenia(pelicula.id).promedio }}</p>
-        
-       <button 
-        [routerLink]="['/compra', pelicula.id]" 
-        style="width: 100%; padding: 8px; background-color: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer;">
-        Sacar Entradas
-      </button>
-      </div>
+      <article class="movie-card">
+        <img class="movie-poster" [src]="pelicula.imagenUrl" [alt]="pelicula.nombre">
+        <div class="movie-body">
+          <h3 class="movie-title">{{ pelicula.nombre }}</h3>
+          <p class="movie-synopsis">{{ pelicula.sinopsis }}</p>
+          <div class="chip-list">
+            <span class="chip">{{ pelicula.duracionMinutos }} min</span>
+            <span class="chip">{{ pelicula.formato }}</span>
+            <span class="chip">Promedio {{ obtenerDetallesResenia(pelicula.id).promedio }}</span>
+          </div>
+          <a class="btn btn--primary btn--block btn--sm" [routerLink]="['/compra', pelicula.id]">Sacar entradas</a>
+        </div>
+      </article>
     } @empty {
-      <p>No se encontraron películas que coincidan con la búsqueda.</p>
+      <p class="empty-state">No se encontraron películas que coincidan con la búsqueda.</p>
     }
   </div>
-
-</div>
+</section>

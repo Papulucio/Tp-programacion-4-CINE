@@ -9,6 +9,11 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/home/home').then(m => m.HomeComponent)
   },
   {
+    path: 'mapa-cine',
+    title: 'CineApp | Mapa del cine',
+    loadComponent: () => import('./pages/mapa-cine/mapa-cine').then(m => m.MapaCineComponent)
+  },
+  {
     path: 'login',
     title: 'CineApp | Ingresar',
     loadComponent: () => import('./pages/login/login').then(m => m.LoginComponent)

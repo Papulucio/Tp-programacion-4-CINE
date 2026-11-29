@@ -11,7 +11,8 @@ import { PushService } from '../../services/push';
   selector: 'app-perfil',
   standalone: true,
   imports: [CommonModule, RouterLink],
-  templateUrl: './perfil.html'
+  templateUrl: './perfil.html',
+  styleUrl: './perfil.css'
 })
 export class PerfilComponent implements OnInit {
   readonly cineService = inject(CineService);
@@ -33,6 +34,7 @@ export class PerfilComponent implements OnInit {
   get recompensas() { return this.cineService.getRecompensas(); }
   get historial() { return this.cineService.getHistorialCanjes(); }
   get notificaciones() { return this.cineService.getNotificaciones(); }
+  get listasEspera() { return this.cineService.getMisListasEspera(); }
 
   get misTickets(): Ticket[] {
     return this.cineService.getTickets().filter(t => t.usuarioEmail === this.usuarioEmail);

@@ -1,0 +1,66 @@
+:host {
+  display: block;
+}
+
+.ticket-card {
+  text-align: center;
+}
+
+.qr-frame {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  margin: 28px 0;
+  padding: 24px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.qr-frame img {
+  width: 220px;
+  height: 220px;
+  padding: 12px;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.qr-frame span {
+  color: var(--gold-soft);
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  word-break: break-all;
+}
+
+.ticket-details {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 24px;
+  text-align: left;
+}
+
+.ticket-details__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.ticket-details__row span:first-child {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.ticket-details__row--total {
+  border-bottom: 0;
+}
+
+.ticket-details__row--total strong {
+  color: var(--gold-soft);
+  font-size: 1.5rem;
+}

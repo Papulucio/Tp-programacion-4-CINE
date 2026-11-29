@@ -1,0 +1,10 @@
+:host {
+  display: block;
+}
+
+.placeholder-card {
+  padding: 22px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.025);
+}

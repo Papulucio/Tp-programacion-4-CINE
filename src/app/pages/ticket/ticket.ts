@@ -21,7 +21,8 @@ interface TicketDetalle {
   selector: 'app-ticket',
   standalone: true,
   imports: [CommonModule],
-  templateUrl: './ticket.html'
+  templateUrl: './ticket.html',
+  styleUrl: './ticket.css'
 })
 export class TicketComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);

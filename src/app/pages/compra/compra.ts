@@ -13,7 +13,8 @@ import { MapaButacasComponent } from './mapa-butacas/mapa-butacas';
   selector: 'app-compra',
   standalone: true,
   imports: [CommonModule, FormsModule, MapaButacasComponent, RouterLink],
-  templateUrl: './compra.html'
+  templateUrl: './compra.html',
+  styleUrl: './compra.css'
 })
 export class CompraComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
@@ -34,6 +35,10 @@ export class CompraComponent implements OnInit {
   descuentoAplicado = 0;
   mensajeCupon = '';
   mensaje = '';
+  butacasLibres: number | null = null;
+  totalButacas = 532;
+  cantidadEspera = 1;
+  mensajeEspera = '';
   metodoPago = 'efectivo';
   procesando = false;
   compraFinalizada = false;
@@ -106,9 +111,26 @@ export class CompraComponent implements OnInit {
     return edad;
   }
 
-  seleccionarFuncion(funcion: Funcion): void {
+  async seleccionarFuncion(funcion: Funcion): Promise<void> {
     this.funcionSeleccionada = funcion;
     this.butacasSeleccionadas = [];
+    this.mensajeEspera = '';
+    const disponibilidad = await this.cineService.consultarDisponibilidadButacas(funcion.id);
+    this.butacasLibres = disponibilidad.libres;
+    this.totalButacas = disponibilidad.totales;
+  }
+
+  get funcionAgotada(): boolean {
+    return this.butacasLibres !== null && this.butacasLibres <= 0;
+  }
+
+  async unirseListaEspera(): Promise<void> {
+    if (!this.funcionSeleccionada) {
+      this.mensajeEspera = 'Primero elegí una función.';
+      return;
+    }
+    const res = await this.cineService.unirseListaEspera(this.funcionSeleccionada.id, this.cantidadEspera);
+    this.mensajeEspera = res.mensaje;
   }
 
   modificarCantidadCandy(index: number, cambio: number): void {

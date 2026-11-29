@@ -43,6 +43,47 @@ export interface Notificacion {
   creadoEn: string;
 }
 
+export interface ListaEspera {
+  id: number;
+  funcionId: number;
+  usuarioEmail: string;
+  cantidad: number;
+  estado: string;
+  posicion: number;
+  createdAt: string;
+}
+
+export interface Propuesta {
+  id: number;
+  titulo: string;
+  sinopsis: string;
+  motivo: string;
+  usuarioEmail: string;
+  estado: string;
+  createdAt: string;
+}
+
+export interface Modulo {
+  codigo: string;
+  nombre: string;
+  descripcion: string;
+  activo: boolean;
+}
+
+export interface PermisoRol {
+  rol: string;
+  modulo: string;
+  accion: string;
+  permitido: boolean;
+}
+
+export interface PerfilUsuario {
+  id: string;
+  email: string;
+  nombre: string;
+  rol: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class CineService {
   private readonly client = inject(SupabaseService).client;
@@ -61,6 +102,12 @@ export class CineService {
   private readonly combosEspeciales = signal<ComboEspecial[]>([]);
   private readonly logsAuditoria = signal<LogAuditoria[]>([]);
   private readonly notificaciones = signal<Notificacion[]>([]);
+  private readonly listasEspera = signal<ListaEspera[]>([]);
+  private readonly propuestas = signal<Propuesta[]>([]);
+  private readonly roles = signal<string[]>([]);
+  private readonly modulos = signal<Modulo[]>([]);
+  private readonly permisosRol = signal<PermisoRol[]>([]);
+  private readonly perfiles = signal<PerfilUsuario[]>([]);
 
   readonly datosListos = signal(false);
 
@@ -89,7 +136,13 @@ export class CineService {
       canjesRes,
       logsRes,
       ticketsRes,
-      notificacionesRes
+      notificacionesRes,
+      listasRes,
+      propuestasRes,
+      rolesRes,
+      modulosRes,
+      permisosRes,
+      perfilesRes
     ] = await Promise.all([
       this.client.from('peliculas').select('*'),
       this.client.from('generos').select('id, nombre'),
@@ -104,7 +157,13 @@ export class CineService {
       this.client.from('tickets').select('*').order('fecha_venta', { ascending: false }),
       uid
         ? this.client.from('notificaciones').select('*').eq('usuario_id', uid).order('creado_en', { ascending: false })
-        : Promise.resolve({ data: [], error: null })
+        : Promise.resolve({ data: [], error: null }),
+      this.client.from('listas_espera').select('*').order('created_at', { ascending: true }),
+      this.client.from('propuestas_peliculas').select('*').order('created_at', { ascending: false }),
+      this.client.from('roles').select('nombre').eq('activo', true).order('nombre'),
+      this.client.from('modulos').select('*').eq('activo', true).order('codigo'),
+      this.client.from('rol_permisos').select('rol, modulo, accion, permitido').order('rol').order('modulo').order('accion'),
+      this.client.from('perfiles').select('id, email, nombre, rol').order('email')
     ]);
 
     const nombresGeneros = new Map<number, string>(
@@ -205,6 +264,64 @@ export class CineService {
       }))
     );
 
+    const posiciones = new Map<number, number>();
+    const activas = (listasRes.data ?? [])
+      .filter((l: any) => ['activa', 'invitada'].includes(l.estado))
+      .sort((a: any, b: any) =>
+        String(a.created_at).localeCompare(String(b.created_at)) || Number(a.id) - Number(b.id));
+    for (const [indice, lista] of activas.entries()) {
+      posiciones.set(Number(lista.id), indice + 1);
+    }
+    this.listasEspera.set(
+      (listasRes.data ?? []).map((l: any) => ({
+        id: Number(l.id),
+        funcionId: Number(l.funcion_id),
+        usuarioEmail: l.usuario_email ?? '',
+        cantidad: Number(l.cantidad_butacas ?? 1),
+        estado: l.estado,
+        posicion: posiciones.get(Number(l.id)) ?? 0,
+        createdAt: l.created_at ?? ''
+      }))
+    );
+
+    this.propuestas.set(
+      (propuestasRes.data ?? []).map((p: any) => ({
+        id: Number(p.id),
+        titulo: p.titulo ?? '',
+        sinopsis: p.sinopsis ?? '',
+        motivo: p.motivo ?? '',
+        usuarioEmail: p.usuario_email ?? '',
+        estado: p.estado ?? 'pendiente',
+        createdAt: p.created_at ?? ''
+      }))
+    );
+
+    this.roles.set((rolesRes.data ?? []).map((r: any) => String(r.nombre)));
+    this.modulos.set(
+      (modulosRes.data ?? []).map((m: any) => ({
+        codigo: String(m.codigo),
+        nombre: m.nombre ?? m.codigo,
+        descripcion: m.descripcion ?? '',
+        activo: Boolean(m.activo)
+      }))
+    );
+    this.permisosRol.set(
+      (permisosRes.data ?? []).map((p: any) => ({
+        rol: String(p.rol),
+        modulo: String(p.modulo),
+        accion: String(p.accion),
+        permitido: Boolean(p.permitido)
+      }))
+    );
+    this.perfiles.set(
+      (perfilesRes.data ?? []).map((p: any) => ({
+        id: String(p.id),
+        email: p.email ?? '',
+        nombre: p.nombre ?? '',
+        rol: p.rol ?? 'cliente'
+      }))
+    );
+
     if (uid || email) {
       const [{ data: puntos }, { data: credito }] = await Promise.all([
         this.client.rpc('saldo_puntos', { p_usuario_id: uid, p_email: email }),
@@ -293,6 +410,19 @@ export class CineService {
   getLogsAuditoria(): LogAuditoria[] { return this.logsAuditoria(); }
   getLogActividad(): LogAuditoria[] { return this.logsAuditoria(); }
   getNotificaciones(): Notificacion[] { return this.notificaciones(); }
+  getListasEspera(): ListaEspera[] { return this.listasEspera(); }
+  getPropuestas(): Propuesta[] { return this.propuestas(); }
+  getRoles(): string[] { return this.roles(); }
+  getModulos(): Modulo[] { return this.modulos(); }
+  getPermisosRol(): PermisoRol[] { return this.permisosRol(); }
+  getPerfiles(): PerfilUsuario[] { return this.perfiles(); }
+
+  getMisListasEspera(): ListaEspera[] {
+    const uid = this.auth.sesion()?.user.id;
+    const email = (this.auth.email() || '').toLowerCase();
+    return this.listasEspera().filter(l =>
+      Boolean(uid && l.usuarioEmail === email) || email === l.usuarioEmail.toLowerCase());
+  }
 
   obtenerGeneros(): string[] {
     return Array.from(new Set(this.peliculas().flatMap(p => p.generos)));
@@ -621,6 +751,99 @@ export class CineService {
       p_motivo: motivo,
       p_usuario_id: uid
     });
+    if (!error) await this.cargarDatosDesdeSupabase();
     return error?.message ?? 'Propuesta enviada. Gracias por tu sugerencia.';
+  }
+
+  async consultarDisponibilidadButacas(funcionId: number): Promise<{ totales: number; ocupadas: number; libres: number }> {
+    const { count } = await this.client
+      .from('reservas_butacas')
+      .select('*', { count: 'exact', head: true })
+      .eq('funcion_id', funcionId)
+      .in('estado', ['reservada', 'ocupada', 'confirmada']);
+    const totales = 532;
+    const ocupadas = count ?? 0;
+    return { totales, ocupadas, libres: Math.max(0, totales - ocupadas) };
+  }
+
+  async crearPelicula(titulo: string, sinopsis: string): Promise<boolean> {
+    const { error } = await this.client.from('peliculas').insert({
+      titulo,
+      nombre: titulo,
+      sinopsis,
+      duracion_minutos: 120,
+      imagen_url: '',
+      clasificacion_edad: 0,
+      visible_en_cartelera: false,
+      estado: 'proximamente'
+    });
+    if (!error) await this.cargarDatosDesdeSupabase();
+    void this.registrarLog('CREAR_PELICULA', `Creó la película ${titulo} desde una propuesta.`);
+    return !error;
+  }
+
+  async unirseListaEspera(funcionId: number, cantidad = 1): Promise<{ exito: boolean; mensaje: string }> {
+    const { data, error } = await this.client.rpc('unirse_lista_espera', {
+      p_funcion_id: funcionId,
+      p_usuario_id: this.auth.sesion()?.user.id ?? null,
+      p_usuario_email: this.auth.email() || null,
+      p_cantidad: cantidad
+    });
+    if (error) return { exito: false, mensaje: error.message };
+    const resultado: any = data;
+    if (!resultado?.ok) return { exito: false, mensaje: resultado?.mensaje ?? 'No se pudo unir a la lista de espera.' };
+    await this.cargarDatosDesdeSupabase();
+    return { exito: true, mensaje: resultado.mensaje ?? 'Te sumaste a la lista de espera.' };
+  }
+
+  async decidirPropuesta(id: number, aceptar: boolean): Promise<{ exito: boolean; mensaje: string; titulo?: string; sinopsis?: string }> {
+    const { data, error } = await this.client.rpc('decidir_propuesta', { p_id: id, p_aceptar: aceptar });
+    if (error) return { exito: false, mensaje: error.message };
+    const resultado: any = data;
+    if (!resultado?.ok) return { exito: false, mensaje: resultado?.mensaje ?? 'No se pudo resolver la propuesta.' };
+    await this.cargarDatosDesdeSupabase();
+    return {
+      exito: true,
+      mensaje: resultado.mensaje ?? 'Propuesta actualizada.',
+      titulo: resultado.titulo,
+      sinopsis: resultado.sinopsis
+    };
+  }
+
+  async crearRol(nombre: string, descripcion: string, permisos: { modulo: string; accion: string }[]): Promise<{ exito: boolean; mensaje: string }> {
+    const { data, error } = await this.client.rpc('crear_rol', {
+      p_nombre: nombre,
+      p_descripcion: descripcion,
+      p_permisos: permisos
+    });
+    if (error) return { exito: false, mensaje: error.message };
+    const resultado: any = data;
+    if (!resultado?.ok) return { exito: false, mensaje: resultado?.mensaje ?? 'No se pudo guardar el rol.' };
+    await this.cargarDatosDesdeSupabase();
+    void this.registrarLog('CREAR_ROL', `Guardó el rol ${resultado.rol} con ${resultado.permisos} permisos.`);
+    return { exito: true, mensaje: resultado.mensaje ?? 'Rol guardado.' };
+  }
+
+  async actualizarPermisosRol(rol: string, permisos: { modulo: string; accion: string }[]): Promise<{ exito: boolean; mensaje: string }> {
+    const borrado = await this.client.from('rol_permisos').delete().eq('rol', rol);
+    if (borrado.error) return { exito: false, mensaje: borrado.error.message };
+    if (permisos.length > 0) {
+      const insercion = await this.client.from('rol_permisos').insert(
+        permisos.map(p => ({ rol, modulo: p.modulo, accion: p.accion, permitido: true }))
+      );
+      if (insercion.error) return { exito: false, mensaje: insercion.error.message };
+    }
+    await this.cargarDatosDesdeSupabase();
+    void this.registrarLog('MODIFICAR_ROL', `Actualizó ${permisos.length} permisos del rol ${rol}.`);
+    return { exito: true, mensaje: `Permisos de ${rol} actualizados.` };
+  }
+
+  async asignarRol(usuarioId: string, rol: string): Promise<{ exito: boolean; mensaje: string }> {
+    const { data, error } = await this.client.rpc('asignar_rol', { p_usuario_id: usuarioId, p_rol: rol });
+    if (error) return { exito: false, mensaje: error.message };
+    const resultado: any = data;
+    if (!resultado?.ok) return { exito: false, mensaje: resultado?.mensaje ?? 'No se pudo asignar el rol.' };
+    await this.cargarDatosDesdeSupabase();
+    return { exito: true, mensaje: resultado.mensaje ?? 'Rol asignado.' };
   }
 }

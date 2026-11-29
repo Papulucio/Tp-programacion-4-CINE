@@ -1,162 +1,247 @@
-<div style="padding: 20px; max-width: 900px; margin: 0 auto; font-family: sans-serif;" *ngIf="pelicula">
-  <h2>Comprar Entradas: {{ pelicula.nombre }}</h2>
-
-  @if (mensaje) {
-    <p style="padding: 10px; background: #fff3cd; border-radius: 6px;">{{ mensaje }}</p>
-  }
-
-  <!-- SECCIÓN RESEÑAS Y OPINIONES -->
-  <section style="background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 15px; margin-bottom: 20px;">
-    <h3>Opiniones y Calificaciones</h3>
-
-    <!-- Formulario para agregar opinión -->
-    <div style="background: #f8f9fa; padding: 15px; border-radius: 6px; margin-bottom: 20px; border: 1px solid #eee;">
-      <h4 style="margin-top: 0; margin-bottom: 10px;">Dejá tu reseña</h4>
-      <div style="margin-bottom: 10px;">
-        <label style="font-weight: bold; margin-right: 10px;">Puntuación:</label>
-        <select [(ngModel)]="nuevaCalificacion" style="padding: 6px; border-radius: 4px; border: 1px solid #ccc;">
-          <option [value]="5">⭐⭐⭐⭐⭐ (5/5)</option>
-          <option [value]="4">⭐⭐⭐⭐ (4/5)</option>
-          <option [value]="3">⭐⭐⭐ (3/5)</option>
-          <option [value]="2">⭐⭐ (2/5)</option>
-          <option [value]="1">⭐ (1/5)</option>
-        </select>
-      </div>
-      <div style="margin-bottom: 10px;">
-        <textarea 
-          [(ngModel)]="nuevoComentario" 
-          placeholder="Escribí un comentario corto sobre la película..." 
-          rows="2" 
-          style="width: 100%; padding: 8px; border-radius: 4px; border: 1px solid #ccc; box-sizing: border-box;"></textarea>
-      </div>
-      <button 
-        (click)="guardarResena()" 
-        style="padding: 8px 16px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">
-        Publicar Opinión
-      </button>
-    </div>
-
-    <!-- Listado de comentarios -->
-    <div style="display: flex; flex-direction: column; gap: 10px; max-height: 200px; overflow-y: auto;">
-      <div *ngFor="let res of resenas" style="border-bottom: 1px solid #eee; padding-bottom: 8px;">
-        <div style="display: flex; justify-content: space-between; align-items: center;">
-          <strong>{{ res.usuario }}</strong>
-          <span style="color: #f39c12; font-weight: bold;">{{ '★'.repeat(res.estrellas) }} ({{ res.estrellas }}/5)</span>
-        </div>
-        <p style="margin: 3px 0 0 0; color: #555; font-size: 14px;">{{ res.comentario }}</p>
-      </div>
-
-      <p *ngIf="resenas.length === 0" style="color: #777; font-style: italic; text-align: center; margin: 10px 0;">
-        Todavía no hay comentarios sobre esta película. ¡Sé el primero en opinar!
-      </p>
-    </div>
-  </section>
-
-  <!-- 1. SELECCIONA LA FUNCIÓN -->
-  <section style="background: #f8f9fa; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
-    <h3>1. Selecciona la Función</h3>
-    <div *ngIf="funcionesDisponibles.length === 0" style="color: #721c24; background: #f8d7da; padding: 10px; border-radius: 4px;">
-      No hay funciones programadas para esta película todavía. Asigna funciones desde el panel de Admin.
-    </div>
-    <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-      <button *ngFor="let f of funcionesDisponibles" 
-              (click)="seleccionarFuncion(f)" 
-              [style.background]="funcionSeleccionada?.id === f.id ? '#0056b3' : '#e0e0e0'"
-              [style.color]="funcionSeleccionada?.id === f.id ? 'white' : 'black'"
-              style="padding: 10px 15px; border: none; border-radius: 4px; cursor: pointer; text-align: left;">
-        <div>
-          <strong>Sala {{ f.salaId }}</strong> 
-          <span style="background: #ffc107; color: #000; padding: 2px 6px; border-radius: 3px; font-size: 12px; margin-left: 5px;">{{ f.formato }}</span>
-          <span style="background: #17a2b8; color: #fff; padding: 2px 6px; border-radius: 3px; font-size: 12px; margin-left: 3px;">{{ f.idioma }}</span>
-        </div>
-        <div style="font-size: 13px; margin-top: 4px;">
-          {{ f.dias ? f.dias.join(', ') : '' }} a las {{ f.horaInicio }}hs (${{ f.precio }})
-        </div>
-      </button>
-    </div>
-  </section>
-
-  <!-- 2. SELECCIONA TUS BUTACAS -->
-  <section *ngIf="funcionSeleccionada" style="background: #fff; border: 1px solid #ccc; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
-    <h3>2. Selecciona tus Butacas (Sala {{ funcionSeleccionada.salaId }})</h3>
-    <app-mapa-butacas
-      [funcionId]="funcionSeleccionada.id"
-      [peliculaId]="pelicula.id"
-      [tituloPelicula]="pelicula.nombre"
-      [clasificacionEdad]="pelicula.clasificacionEdad || 0"
-      (butacasChange)="onButacasChange($event)">
-    </app-mapa-butacas>
-  </section>
-
-  <!-- 3. COMBOS ESPECIALES DESTACADOS (Requerimiento 03/03) -->
-  <section *ngIf="funcionSeleccionada && combosEspecialesDisponibles.length > 0" style="background: #fff8e1; border: 2px dashed #ffc107; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
-    <h3 style="color: #b78103; margin-top: 0;"> Combos Especiales Destacados </h3>
-    <div *ngFor="let item of combosSeleccionados; let i = index" style="display: flex; justify-content: space-between; align-items: center; background: white; padding: 10px; border-radius: 6px; margin-bottom: 8px; border: 1px solid #ffeeba;">
+@if (pelicula) {
+  <div class="page compra-page">
+    <div class="page-header">
       <div>
-        <strong style="color: #333;">{{ item.combo.nombre }}</strong><br>
-        <small style="color: #666;">{{ item.combo.descripcion }} - <strong style="color: #28a745;">${{ item.combo.precio }}</strong></small>
+        <a class="back-link" routerLink="/home">Volver a cartelera</a>
+        <span class="eyebrow">Compra de entradas</span>
+        <h1 class="page-title">{{ pelicula.nombre }}</h1>
+        <p class="page-subtitle">{{ pelicula.sinopsis }}</p>
       </div>
-      <div>
-        <button (click)="modificarCantidadCombo(i, -1)" style="padding: 2px 8px;">-</button>
-        <span style="margin: 0 10px; font-weight: bold;">{{ item.cantidad }}</span>
-        <button (click)="modificarCantidadCombo(i, 1)" style="padding: 2px 8px;">+</button>
-      </div>
-    </div>
-  </section>
-
-  <!-- 4. COMBO CANDY BAR Y CUPÓN -->
-  <section *ngIf="funcionSeleccionada" style="background: #f8f9fa; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
-    <h3>4. Productos Candy Bar (Individuales)</h3>
-    <div *ngFor="let item of productosSeleccionados; let i = index" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-      <span>{{ item.producto.nombre }} - ${{ item.producto.precio }}</span>
-      <div>
-        <button (click)="modificarCantidadCandy(i, -1)" style="padding: 2px 8px;">-</button>
-        <span style="margin: 0 10px;">{{ item.cantidad }}</span>
-        <button (click)="modificarCantidadCandy(i, 1)" style="padding: 2px 8px;">+</button>
+      <div class="chip-list">
+        <span class="chip chip--gold">{{ pelicula.formato }}</span>
+        <span class="chip chip--teal">{{ pelicula.idioma }}</span>
+        <span class="chip">{{ pelicula.duracionMinutos }} min</span>
       </div>
     </div>
 
-    <hr style="margin: 15px 0;">
+    @if (mensaje) {
+      <div class="alert alert--warning" role="status">{{ mensaje }}</div>
+    }
 
-    <div style="display: flex; gap: 10px; align-items: center;">
-      <input type="text" [(ngModel)]="codigoCupon" placeholder="Código de Cupón" style="padding: 8px;" />
-      <button (click)="aplicarCupon()" style="padding: 8px 15px; background: #17a2b8; color: white; border: none; cursor: pointer;">Aplicar Cupón</button>
+    <div class="compra-grid">
+      <div class="compra-main">
+        <section class="panel">
+          <div class="section-head">
+            <h2 class="section-title">Opiniones y calificaciones</h2>
+            <span class="chip">Promedio {{ cineService.obtenerReseniasPorPelicula(pelicula.id).promedio }}</span>
+          </div>
+
+          <div class="review-form panel panel--flush">
+            <h3>Dejá tu reseña</h3>
+            <div class="review-form__grid">
+              <div class="field">
+                <label for="calificacion">Puntuación</label>
+                <select id="calificacion" [(ngModel)]="nuevaCalificacion">
+                  <option [ngValue]="5">5/5</option>
+                  <option [ngValue]="4">4/5</option>
+                  <option [ngValue]="3">3/5</option>
+                  <option [ngValue]="2">2/5</option>
+                  <option [ngValue]="1">1/5</option>
+                </select>
+              </div>
+              <div class="field review-form__comment">
+                <label for="comentario">Comentario</label>
+                <textarea id="comentario" rows="2" [(ngModel)]="nuevoComentario" placeholder="Escribí un comentario corto sobre la película..."></textarea>
+              </div>
+            </div>
+            <button type="button" class="btn btn--secondary btn--sm" (click)="guardarResena()">Publicar opinión</button>
+          </div>
+
+          <div class="reviews-list">
+            @for (res of resenas; track $index) {
+              <article class="review-item">
+                <div class="review-item__head">
+                  <strong>{{ res.usuario }}</strong>
+                  <span class="rating">{{ res.estrellas }}/5</span>
+                </div>
+                <p class="text-muted">{{ res.comentario }}</p>
+              </article>
+            } @empty {
+              <p class="empty-state">Todavía no hay comentarios sobre esta película. Sé el primero en opinar.</p>
+            }
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="section-head">
+            <h2 class="section-title">1. Elegí la función</h2>
+            <span class="chip">{{ funcionesDisponibles.length }} disponibles</span>
+          </div>
+
+          @if (funcionesDisponibles.length === 0) {
+            <div class="alert alert--error">No hay funciones programadas para esta película todavía. Asigná funciones desde el panel de administración.</div>
+          } @else {
+            <div class="funciones-grid">
+              @for (f of funcionesDisponibles; track f.id) {
+                <button type="button" class="funcion-card" [class.is-active]="funcionSeleccionada?.id === f.id" (click)="seleccionarFuncion(f)">
+                  <span class="funcion-card__top">
+                    <strong>Sala {{ f.salaId }}</strong>
+                    <span class="chip chip--gold">{{ f.formato }}</span>
+                    <span class="chip chip--teal">{{ f.idioma }}</span>
+                  </span>
+                  <span class="funcion-card__schedule">{{ f.dias ? f.dias.join(', ') : '' }} · {{ f.horaInicio }} hs</span>
+                  <span class="funcion-card__price">${{ f.precio }}</span>
+                </button>
+              }
+            </div>
+          }
+        </section>
+
+        @if (funcionSeleccionada) {
+          <section class="panel">
+            <div class="section-head">
+              <h2 class="section-title">2. Elegí tus butacas</h2>
+              <span class="chip chip--green">Sala {{ funcionSeleccionada.salaId }}</span>
+            </div>
+            <app-mapa-butacas
+              [funcionId]="funcionSeleccionada.id"
+              [peliculaId]="pelicula.id"
+              [tituloPelicula]="pelicula.nombre"
+              [clasificacionEdad]="pelicula.clasificacionEdad || 0"
+              (butacasChange)="onButacasChange($event)">
+            </app-mapa-butacas>
+            @if (butacasLibres !== null) {
+              <p class="text-muted">{{ butacasLibres }} de {{ totalButacas }} butacas disponibles.</p>
+            }
+            @if (funcionAgotada) {
+              <div class="panel panel--accent lista-espera-compra">
+                <div class="section-head">
+                  <h3 class="subheading">Función agotada</h3>
+                  <span class="chip chip--gold">Lista de espera</span>
+                </div>
+                <div class="field">
+                  <label for="cantidadEspera">Cantidad de butacas</label>
+                  <input id="cantidadEspera" type="number" min="1" max="10" [(ngModel)]="cantidadEspera">
+                </div>
+                <button type="button" class="btn btn--secondary btn--sm" (click)="unirseListaEspera()">Anotarme en lista de espera</button>
+                @if (mensajeEspera) {
+                  <div class="alert alert--success" role="status">{{ mensajeEspera }}</div>
+                }
+              </div>
+            }
+          </section>
+        }
+
+        @if (funcionSeleccionada && combosEspecialesDisponibles.length > 0) {
+          <section class="panel panel--accent">
+            <div class="section-head">
+              <h2 class="section-title">Combos especiales</h2>
+              <span class="chip chip--gold">Promociones del día</span>
+            </div>
+            <div class="item-list">
+              @for (item of combosSeleccionados; track $index) {
+                <div class="item-row">
+                  <div>
+                    <strong>{{ item.combo.nombre }}</strong>
+                    <p class="text-muted">{{ item.combo.descripcion }} · ${{ item.combo.precio }}</p>
+                  </div>
+                  <div class="quantity">
+                    <button type="button" class="quantity__btn" (click)="modificarCantidadCombo($index, -1)">−</button>
+                    <span>{{ item.cantidad }}</span>
+                    <button type="button" class="quantity__btn" (click)="modificarCantidadCombo($index, 1)">+</button>
+                  </div>
+                </div>
+              }
+            </div>
+          </section>
+        }
+
+        @if (funcionSeleccionada) {
+          <section class="panel">
+            <div class="section-head">
+              <h2 class="section-title">3. Candy bar</h2>
+              <span class="chip">Productos individuales</span>
+            </div>
+            <div class="item-list">
+              @for (item of productosSeleccionados; track $index) {
+                <div class="item-row">
+                  <span>{{ item.producto.nombre }} · ${{ item.producto.precio }}</span>
+                  <div class="quantity">
+                    <button type="button" class="quantity__btn" (click)="modificarCantidadCandy($index, -1)">−</button>
+                    <span>{{ item.cantidad }}</span>
+                    <button type="button" class="quantity__btn" (click)="modificarCantidadCandy($index, 1)">+</button>
+                  </div>
+                </div>
+              }
+            </div>
+
+            <div class="cupon-row">
+              <input type="text" [(ngModel)]="codigoCupon" placeholder="Código de cupón" aria-label="Código de cupón">
+              <button type="button" class="btn btn--secondary" (click)="aplicarCupon()">Aplicar cupón</button>
+            </div>
+            @if (mensajeCupon) {
+              <p class="text-muted">{{ mensajeCupon }}</p>
+            }
+          </section>
+        }
+      </div>
+
+      @if (funcionSeleccionada) {
+        <aside class="summary">
+          <div class="panel summary__card">
+            <span class="eyebrow">Resumen</span>
+            <h2>Tu compra</h2>
+
+            <div class="summary__row">
+              <span>Butacas</span>
+              <strong>{{ butacasSeleccionadas.length }}</strong>
+            </div>
+            <div class="summary__row">
+              <span>Subtotal</span>
+              <strong>${{ calcularSubtotal() }}</strong>
+            </div>
+            @if (descuentoAplicado > 0) {
+              <div class="summary__row text-green">
+                <span>Descuento {{ descuentoAplicado }}%</span>
+                <strong>−${{ calcularSubtotal() * descuentoAplicado / 100 }}</strong>
+              </div>
+            }
+
+            <div class="field summary__payment">
+              <label for="metodoPago">Método de pago</label>
+              <select id="metodoPago" [(ngModel)]="metodoPago">
+                <option value="efectivo">Efectivo</option>
+                <option value="mercadopago">Mercado Pago</option>
+                <option value="transferencia">Transferencia</option>
+              </select>
+            </div>
+
+            <div class="summary__total">
+              <span>Total a pagar</span>
+              <strong>${{ calcularTotal() }}</strong>
+            </div>
+
+            <button type="button" class="btn btn--primary btn--block" [disabled]="procesando" (click)="finalizarCompra()">
+              {{ procesando ? 'Procesando...' : 'Pagar y generar QR' }}
+            </button>
+            <p class="summary__hint">Las butacas VIP R, S y T tienen un cargo adicional de $1500.</p>
+          </div>
+        </aside>
+      }
     </div>
-    <p *ngIf="descuentoAplicado > 0" style="color: green; font-weight: bold; margin-top: 5px;">¡Descuento del {{ descuentoAplicado }}% aplicado!</p>
-  </section>
+  </div>
+} @else {
+  <div class="page page--narrow">
+    <p class="empty-state">No encontramos la película solicitada.</p>
+  </div>
+}
 
-  <!-- TOTAL Y PAGO -->
-  <section *ngIf="funcionSeleccionada" style="background: #eef6ff; padding: 15px; border-radius: 8px; text-align: right;">
-    <label style="display: block; margin-bottom: 10px;">
-      Método de pago:
-      <select [(ngModel)]="metodoPago" style="padding: 6px; margin-left: 8px;">
-        <option value="efectivo">Efectivo</option>
-        <option value="mercadopago">Mercado Pago</option>
-        <option value="transferencia">Transferencia</option>
-      </select>
-    </label>
-    <h4>Total a pagar: ${{ calcularTotal() }}</h4>
-    <button (click)="finalizarCompra()" [disabled]="procesando" style="padding: 12px 25px; background: #28a745; color: white; font-size: 16px; border: none; cursor: pointer; border-radius: 4px;">
-      {{ procesando ? 'Procesando...' : 'Pagar y Generar QR' }}
-    </button>
-  </section>
+@if (compraFinalizada) {
+  <div class="modal-backdrop">
+    <div class="modal">
+      <span class="eyebrow">Compra confirmada</span>
+      <h2>¡Ya tenés tu entrada!</h2>
+      <p class="text-muted">{{ pelicula?.nombre }}</p>
 
-  <!-- MODAL COMPRA FINALIZADA -->
-  <div *ngIf="compraFinalizada" style="position: fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); display:flex; justify-content:center; align-items:center;">
-    <div style="background:white; padding:30px; border-radius:8px; max-width:400px; text-align:center;">
-      <h3 style="color:green;">¡Compra Confirmada!</h3>
-      <p><strong>Película:</strong> {{ pelicula.nombre }}</p>
-      <p><strong>Total Pagado:</strong> ${{ calcularTotal() }}</p>
-
-      <div style="margin: 20px 0; border: 2px dashed #333; padding: 20px;">
-        <p style="margin:0; font-size:12px; color:#666;">CÓDIGO QR / ENTRADA</p>
-        <h2 style="letter-spacing: 2px; margin: 10px 0;">{{ codigoQrGenerado }}</h2>
+      <div class="modal__code">
+        <span>Código QR / entrada</span>
+        <strong>{{ codigoQrGenerado }}</strong>
         @if (ticketIdGenerado) {
           <a [routerLink]="['/ticket', ticketIdGenerado]">Ver entrada con QR</a>
         }
       </div>
 
-      <button (click)="volverAHome()" style="padding:10px 20px; background:#007bff; color:white; border:none; cursor:pointer;">Volver al Inicio</button>
+      <button type="button" class="btn btn--primary btn--block" (click)="volverAHome()">Volver al inicio</button>
     </div>
   </div>
-</div>
+}

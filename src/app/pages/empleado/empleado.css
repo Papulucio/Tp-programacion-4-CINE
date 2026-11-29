@@ -1,0 +1,134 @@
+:host {
+  display: block;
+}
+
+.terminal-card {
+  max-width: 620px;
+  margin: 0 auto 30px;
+}
+
+.scanner-card {
+  margin-bottom: 18px;
+}
+
+.scanner-video-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 18px 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(8, 11, 20, 0.66);
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+}
+
+.scanner-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity var(--transition);
+}
+
+.scanner-video-wrap.is-active .scanner-video {
+  opacity: 1;
+}
+
+.scanner-placeholder {
+  position: absolute;
+  margin: 0;
+  padding: 0 18px;
+  color: var(--muted);
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.scanner-estado {
+  margin: 0 0 14px;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.scanner-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.scanner-hint {
+  margin: 13px 0 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.tipo-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 18px 0;
+}
+
+.tipo-option {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.025);
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color var(--transition), background var(--transition);
+}
+
+.tipo-option.is-active {
+  border-color: rgba(34, 211, 238, 0.45);
+  background: rgba(34, 211, 238, 0.1);
+}
+
+.tipo-option input {
+  width: 16px;
+  min-height: 16px;
+  accent-color: var(--gold);
+}
+
+.codigo-field {
+  margin-bottom: 18px;
+}
+
+.codigo-field input {
+  font-size: 1.05rem;
+  letter-spacing: 0.04em;
+}
+
+.resultado {
+  margin-top: 20px;
+  padding: 15px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  font-weight: 800;
+  text-align: center;
+}
+
+.resultado--ok {
+  border-color: rgba(52, 211, 153, 0.4);
+  background: rgba(52, 211, 153, 0.12);
+  color: #a7f3d0;
+}
+
+.resultado--error {
+  border-color: rgba(251, 113, 133, 0.4);
+  background: rgba(251, 113, 133, 0.12);
+  color: #fecdd3;
+}
+
+@media (max-width: 520px) {
+  .tipo-grid,
+  .scanner-actions {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,23 +1,55 @@
-<nav style="padding: 12px 20px; background: #1a1a1a; color: white; display: flex; gap: 18px; align-items: center; flex-wrap: wrap;">
-  <a routerLink="/home" style="color: white; text-decoration: none;">🏠 Inicio</a>
-  <a routerLink="/registro" style="color: white; text-decoration: none;">📝 Registrarse</a>
+<div class="app-shell">
+  <header class="topbar">
+    <div class="topbar__inner">
+      <a class="brand" routerLink="/home">
+        <span class="brand__mark">C</span>
+        <span class="brand__text">
+          <strong>CINEAPP</strong>
+          <small>Cartelera &amp; entradas</small>
+        </span>
+      </a>
 
-  @if (auth.autenticado()) {
-    <a routerLink="/perfil" style="color: white; text-decoration: none;">👤 Mi perfil</a>
+      <nav class="nav" aria-label="Navegación principal">
+        <a class="nav__link" routerLink="/home" routerLinkActive="is-active" [routerLinkActiveOptions]="{ exact: true }">Cartelera</a>
+        <a class="nav__link" routerLink="/mapa-cine" routerLinkActive="is-active">Mapa del cine</a>
 
-    @if (auth.tieneRol('admin')) {
-      <a routerLink="/admin" style="color: white; text-decoration: none;">⚙️ Admin</a>
-    }
+        @if (auth.autenticado()) {
+          <a class="nav__link" routerLink="/perfil" routerLinkActive="is-active">Mi perfil</a>
 
-    @if (auth.tieneRol('empleado', 'admin')) {
-      <a routerLink="/empleado" style="color: white; text-decoration: none;">🎟️ Empleado</a>
-    }
+          @if (auth.tieneRol('empleado', 'admin')) {
+            <a class="nav__link" routerLink="/empleado" routerLinkActive="is-active">Boletería</a>
+          }
 
-    <span style="margin-left: auto; font-size: 0.85rem;">{{ auth.email() }} ({{ auth.rol() }})</span>
-    <button type="button" (click)="salir()" style="padding: 6px 10px; cursor: pointer;">Salir</button>
-  } @else {
-    <a routerLink="/login" style="color: white; text-decoration: none; margin-left: auto;">🔑 Ingresar</a>
-  }
-</nav>
+          @if (auth.tieneRol('admin')) {
+            <a class="nav__link" routerLink="/admin" routerLinkActive="is-active">Administración</a>
+          }
+        }
+      </nav>
 
-<router-outlet></router-outlet>
+      <div class="topbar__actions">
+        @if (auth.autenticado()) {
+          <div class="user-chip">
+            <span class="user-chip__avatar">{{ (auth.perfil()?.nombre || auth.email() || 'U').charAt(0).toUpperCase() }}</span>
+            <span class="user-chip__info">
+              <strong>{{ auth.perfil()?.nombre || auth.email() }}</strong>
+              <small>{{ auth.rol() }}</small>
+            </span>
+          </div>
+          <button type="button" class="btn btn--ghost btn--sm" (click)="salir()">Salir</button>
+        } @else {
+          <a class="nav__link nav__link--register" routerLink="/registro" routerLinkActive="is-active">Registrarse</a>
+          <a class="btn btn--primary btn--sm" routerLink="/login">Ingresar</a>
+        }
+      </div>
+    </div>
+  </header>
+
+  <main class="app-main">
+    <router-outlet></router-outlet>
+  </main>
+
+  <footer class="footer">
+    <span>CineApp</span>
+    <span>Experiencias de cine, entradas y candy bar en un solo lugar.</span>
+  </footer>
+</div>
