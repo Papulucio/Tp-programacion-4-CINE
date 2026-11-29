@@ -1,5 +1,6 @@
-import { Component } from '@angular/core';
-import { RouterOutlet, RouterLink } from '@angular/router';
+import { Component, inject } from '@angular/core';
+import { Router, RouterLink, RouterOutlet } from '@angular/router';
+import { AuthService } from './services/auth';
 
 @Component({
   selector: 'app-root',
@@ -9,5 +10,11 @@ import { RouterOutlet, RouterLink } from '@angular/router';
   styleUrl: './app.css'
 })
 export class AppComponent {
-  title = 'tp-cine';
+  readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+
+  async salir(): Promise<void> {
+    await this.auth.logout();
+    await this.router.navigate(['/home']);
+  }
 }

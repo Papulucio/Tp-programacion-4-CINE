@@ -1,6 +1,10 @@
 <div style="padding: 20px; max-width: 900px; margin: 0 auto; font-family: sans-serif;" *ngIf="pelicula">
   <h2>Comprar Entradas: {{ pelicula.nombre }}</h2>
 
+  @if (mensaje) {
+    <p style="padding: 10px; background: #fff3cd; border-radius: 6px;">{{ mensaje }}</p>
+  }
+
   <!-- SECCIÓN RESEÑAS Y OPINIONES -->
   <section style="background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 15px; margin-bottom: 20px;">
     <h3>Opiniones y Calificaciones</h3>
@@ -75,7 +79,13 @@
   <!-- 2. SELECCIONA TUS BUTACAS -->
   <section *ngIf="funcionSeleccionada" style="background: #fff; border: 1px solid #ccc; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
     <h3>2. Selecciona tus Butacas (Sala {{ funcionSeleccionada.salaId }})</h3>
-    <app-mapa-butacas (butacasChange)="onButacasChange($event)"></app-mapa-butacas>
+    <app-mapa-butacas
+      [funcionId]="funcionSeleccionada.id"
+      [peliculaId]="pelicula.id"
+      [tituloPelicula]="pelicula.nombre"
+      [clasificacionEdad]="pelicula.clasificacionEdad || 0"
+      (butacasChange)="onButacasChange($event)">
+    </app-mapa-butacas>
   </section>
 
   <!-- 3. COMBOS ESPECIALES DESTACADOS (Requerimiento 03/03) -->
@@ -117,9 +127,17 @@
 
   <!-- TOTAL Y PAGO -->
   <section *ngIf="funcionSeleccionada" style="background: #eef6ff; padding: 15px; border-radius: 8px; text-align: right;">
+    <label style="display: block; margin-bottom: 10px;">
+      Método de pago:
+      <select [(ngModel)]="metodoPago" style="padding: 6px; margin-left: 8px;">
+        <option value="efectivo">Efectivo</option>
+        <option value="mercadopago">Mercado Pago</option>
+        <option value="transferencia">Transferencia</option>
+      </select>
+    </label>
     <h4>Total a pagar: ${{ calcularTotal() }}</h4>
-    <button (click)="finalizarCompra()" style="padding: 12px 25px; background: #28a745; color: white; font-size: 16px; border: none; cursor: pointer; border-radius: 4px;">
-      Pagar y Generar QR
+    <button (click)="finalizarCompra()" [disabled]="procesando" style="padding: 12px 25px; background: #28a745; color: white; font-size: 16px; border: none; cursor: pointer; border-radius: 4px;">
+      {{ procesando ? 'Procesando...' : 'Pagar y Generar QR' }}
     </button>
   </section>
 
@@ -133,6 +151,9 @@
       <div style="margin: 20px 0; border: 2px dashed #333; padding: 20px;">
         <p style="margin:0; font-size:12px; color:#666;">CÓDIGO QR / ENTRADA</p>
         <h2 style="letter-spacing: 2px; margin: 10px 0;">{{ codigoQrGenerado }}</h2>
+        @if (ticketIdGenerado) {
+          <a [routerLink]="['/ticket', ticketIdGenerado]">Ver entrada con QR</a>
+        }
       </div>
 
       <button (click)="volverAHome()" style="padding:10px 20px; background:#007bff; color:white; border:none; cursor:pointer;">Volver al Inicio</button>

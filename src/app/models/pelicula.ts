@@ -8,6 +8,7 @@ export interface Pelicula {
   formato: '2D' | '3D' | '4D' | '5D';
   idioma: 'Castellano' | 'Subtitulada';
   ventasTotales: number;
+  clasificacionEdad?: number;
   esDestacada?: boolean;
   esProximamente?: boolean;
   enPreventa?: boolean;

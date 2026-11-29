@@ -18,6 +18,19 @@
     {{ mensaje }}
   </p>
 
+  <div style="margin-bottom: 20px;">
+    <button (click)="activarNotificaciones()" style="padding: 8px 12px; cursor: pointer;">🔔 Activar notificaciones push</button>
+  </div>
+
+  <section style="margin-bottom: 30px;">
+    <h3>Notificaciones</h3>
+    <div *ngFor="let n of notificaciones" style="border-bottom: 1px solid #eee; padding: 8px 0;">
+      <strong>{{ n.titulo }}</strong>
+      <p style="margin: 3px 0 0 0; color: #555;">{{ n.cuerpo }}</p>
+    </div>
+    <p *ngIf="notificaciones.length === 0" style="color: #777;">No tenés notificaciones nuevas.</p>
+  </section>
+
   <!-- NUEVA SECCIÓN: MIS PELÍCULAS -->
   <section style="margin-bottom: 30px;">
     <h3>Mis Películas Vistas / Reservadas</h3>
@@ -40,6 +53,10 @@
           <p style="margin: 3px 0 0 0; font-size: 0.9em; color: #555;"><strong>Monto:</strong> ${{ t.montoTotal }}</p>
         </div>
         <div style="display: flex; gap: 10px; align-items: center;">
+          <a [routerLink]="['/ticket', t.id]" style="padding: 8px 16px; background: #1976d2; color: white; text-decoration: none; border-radius: 4px;">
+            Ver QR
+          </a>
+
           <button 
             *ngIf="t.estado === 'ACTIVO'"
             (click)="descargarPDF(t)" 

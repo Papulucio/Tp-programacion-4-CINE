@@ -1,9 +1,10 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { CineService } from '../../services/cine';
 import { Pelicula } from '../../models/pelicula';
 import { RouterLink } from '@angular/router';
+import { PushService } from '../../services/push';
 
 @Component({
   selector: 'app-home',
@@ -13,19 +14,19 @@ import { RouterLink } from '@angular/router';
   styleUrl: './home.css'
 })
 export class HomeComponent implements OnInit {
-  
-  busquedaTexto: string = '';
-  generoSeleccionado: string = '';
-  generosDisponibles: string[] = [];
+  readonly cineService = inject(CineService);
+  private readonly push = inject(PushService);
 
-  constructor(public cineService: CineService) {}
+  busquedaTexto = '';
+  generoSeleccionado = '';
+  generosDisponibles: string[] = [];
+  mensaje = '';
 
   ngOnInit(): void {
     this.generosDisponibles = this.cineService.obtenerGeneros();
   }
 
   get peliculasFiltradas(): Pelicula[] {
-    // Usamos getPeliculasEnCartelera() para excluir preventas y próximas del catálogo general
     return this.cineService.getPeliculasEnCartelera().filter(p => {
       const coincideNombre = p.nombre.toLowerCase().includes(this.busquedaTexto.toLowerCase());
       const coincideGenero = this.generoSeleccionado === '' || p.generos.includes(this.generoSeleccionado);
@@ -33,15 +34,29 @@ export class HomeComponent implements OnInit {
     });
   }
 
-  // --- SECCIÓN PRÓXIMAMENTE Y ALERTAS ---
   get peliculasProximas(): Pelicula[] {
-    return typeof (this.cineService as any).getPeliculasProximas === 'function'
-      ? (this.cineService as any).getPeliculasProximas()
-      : this.cineService.getPeliculas().filter((p: any) => p.esProximamente);
+    return this.cineService.getPeliculasProximas();
   }
 
-  activarAlerta(peliculaNombre: string) {
-    alert(`¡Alerta activada! Te avisaremos por mail cuando las entradas para "${peliculaNombre}" estén disponibles para la venta.`);
+  get peliculasEnPreventa(): Pelicula[] {
+    return this.cineService.getPeliculasEnPreventa();
+  }
+
+  async activarAlerta(pelicula: Pelicula): Promise<void> {
+    this.mensaje = await this.cineService.activarAlertaEstreno(pelicula.id);
+  }
+
+  async activarNotificaciones(): Promise<void> {
+    this.mensaje = await this.push.activar();
+  }
+
+  async proponerPelicula(): Promise<void> {
+    const titulo = prompt('Título de la película que querés proponer:');
+    if (!titulo?.trim()) return;
+
+    const sinopsis = prompt('Sinopsis breve:') ?? '';
+    const motivo = prompt('¿Por qué te gustaría verla?') ?? '';
+    this.mensaje = await this.cineService.enviarPropuesta(titulo.trim(), sinopsis.trim(), motivo.trim());
   }
 
   obtenerDetallesResenia(peliculaId: number) {

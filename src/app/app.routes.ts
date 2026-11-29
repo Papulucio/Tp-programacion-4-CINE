@@ -1,18 +1,50 @@
 import { Routes } from '@angular/router';
-import { HomeComponent } from './pages/home/home';
-import { RegistroComponent } from './pages/registro/registro';
-import { AdminComponent } from './pages/admin/admin';
-import { EmpleadoComponent } from './pages/empleado/empleado';
-import { CompraComponent } from './pages/compra/compra';
-import { PerfilComponent } from './pages/perfil/perfil';
+import { authGuard, rolGuard } from './guards/auth.guard';
 
 export const routes: Routes = [
   { path: '', redirectTo: 'home', pathMatch: 'full' },
-  { path: 'home', component: HomeComponent },
-  { path: 'registro', component: RegistroComponent },
-  { path: 'admin', component: AdminComponent },
-  { path: 'empleado', component: EmpleadoComponent },
-  { path: 'perfil', component: PerfilComponent },
-  { path: 'compra/:id', component: CompraComponent },
-  { path: '**', redirectTo: 'home' } 
+  {
+    path: 'home',
+    title: 'CineApp | Cartelera',
+    loadComponent: () => import('./pages/home/home').then(m => m.HomeComponent)
+  },
+  {
+    path: 'login',
+    title: 'CineApp | Ingresar',
+    loadComponent: () => import('./pages/login/login').then(m => m.LoginComponent)
+  },
+  {
+    path: 'registro',
+    title: 'CineApp | Registro',
+    loadComponent: () => import('./pages/registro/registro').then(m => m.RegistroComponent)
+  },
+  {
+    path: 'admin',
+    title: 'CineApp | Administración',
+    canActivate: [authGuard, rolGuard('admin')],
+    loadComponent: () => import('./pages/admin/admin').then(m => m.AdminComponent)
+  },
+  {
+    path: 'empleado',
+    title: 'CineApp | Boletería',
+    canActivate: [authGuard, rolGuard('empleado', 'admin')],
+    loadComponent: () => import('./pages/empleado/empleado').then(m => m.EmpleadoComponent)
+  },
+  {
+    path: 'perfil',
+    title: 'CineApp | Mi perfil',
+    canActivate: [authGuard],
+    loadComponent: () => import('./pages/perfil/perfil').then(m => m.PerfilComponent)
+  },
+  {
+    path: 'compra/:id',
+    loadComponent: () => import('./pages/compra/compra').then(m => m.CompraComponent)
+  },
+  {
+    path: 'ticket/:id',
+    title: 'CineApp | Entrada',
+    canActivate: [authGuard],
+    loadComponent: () => import('./pages/ticket/ticket').then(m => m.TicketComponent)
+  },
+  { path: '**', redirectTo: 'home' }
 ];

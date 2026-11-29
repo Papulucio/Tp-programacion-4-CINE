@@ -1,12 +1,12 @@
 import { TestBed } from '@angular/core/testing';
-import { Cine } from './cine';
+import { CineService } from './cine';
 
-describe('Cine', () => {
-  let service: Cine;
+describe('CineService', () => {
+  let service: CineService;
 
   beforeEach(() => {
     TestBed.configureTestingModule({});
-    service = TestBed.inject(Cine);
+    service = TestBed.inject(CineService);
   });
 
   it('should be created', () => {

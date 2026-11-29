@@ -1,6 +1,23 @@
-<nav style="padding: 15px; background-color: #1a1a1a; color: white; display: flex; gap: 20px;">
+<nav style="padding: 12px 20px; background: #1a1a1a; color: white; display: flex; gap: 18px; align-items: center; flex-wrap: wrap;">
   <a routerLink="/home" style="color: white; text-decoration: none;">🏠 Inicio</a>
   <a routerLink="/registro" style="color: white; text-decoration: none;">📝 Registrarse</a>
+
+  @if (auth.autenticado()) {
+    <a routerLink="/perfil" style="color: white; text-decoration: none;">👤 Mi perfil</a>
+
+    @if (auth.tieneRol('admin')) {
+      <a routerLink="/admin" style="color: white; text-decoration: none;">⚙️ Admin</a>
+    }
+
+    @if (auth.tieneRol('empleado', 'admin')) {
+      <a routerLink="/empleado" style="color: white; text-decoration: none;">🎟️ Empleado</a>
+    }
+
+    <span style="margin-left: auto; font-size: 0.85rem;">{{ auth.email() }} ({{ auth.rol() }})</span>
+    <button type="button" (click)="salir()" style="padding: 6px 10px; cursor: pointer;">Salir</button>
+  } @else {
+    <a routerLink="/login" style="color: white; text-decoration: none; margin-left: auto;">🔑 Ingresar</a>
+  }
 </nav>
 
 <router-outlet></router-outlet>

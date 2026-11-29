@@ -1,18 +1,19 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Compra } from './compra';
+import { provideRouter } from '@angular/router';
+import { CompraComponent } from './compra';
 
-describe('Compra', () => {
-  let component: Compra;
-  let fixture: ComponentFixture<Compra>;
+describe('CompraComponent', () => {
+  let component: CompraComponent;
+  let fixture: ComponentFixture<CompraComponent>;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [Compra],
+      imports: [CompraComponent],
+      providers: [provideRouter([])]
     }).compileComponents();
 
-    fixture = TestBed.createComponent(Compra);
+    fixture = TestBed.createComponent(CompraComponent);
     component = fixture.componentInstance;
-    await fixture.whenStable();
   });
 
   it('should create', () => {

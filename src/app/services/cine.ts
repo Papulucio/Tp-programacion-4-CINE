@@ -1,19 +1,23 @@
-import { Injectable, signal, computed, inject } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { Pelicula } from '../models/pelicula';
 import { Resenia } from '../models/resenia';
 import { Producto } from '../models/producto';
 import { Cupon } from '../models/cupon';
 import { Funcion } from '../models/funcion';
-import { SupabaseService } from './supabase';
 import { Recompensa, Canje, ComboEspecial } from '../models/fidelizacion';
+import { SupabaseService } from './supabase';
+import { AuthService } from './auth';
 
 export interface Ticket {
   id: number;
   codigoQr: string;
   usuarioEmail: string;
   peliculaNombre: string;
+  peliculaId?: number;
+  funcionId?: number;
   frecuencia: string;
-  fechaHoraFuncion: string; 
+  metodoPago?: string;
+  fechaHoraFuncion: string;
   productosCandy: string[];
   montoTotal: number;
   validadoEntrada: boolean;
@@ -29,234 +33,269 @@ export interface LogAuditoria {
   detalle: string;
 }
 
-@Injectable({
-  providedIn: 'root'
-})
+export interface Notificacion {
+  id: number;
+  tipo: string;
+  titulo: string;
+  cuerpo: string;
+  leida: boolean;
+  datos: Record<string, unknown>;
+  creadoEn: string;
+}
+
+@Injectable({ providedIn: 'root' })
 export class CineService {
-  private supabase = inject(SupabaseService).client;
+  private readonly client = inject(SupabaseService).client;
+  private readonly auth = inject(AuthService);
 
-  // Actualizado con tus películas reales + la nueva película en preventa
-  private peliculas = signal<Pelicula[]>([
-    {
-      id: 1,
-      nombre: 'Avatar: El Camino del Agua',
-      sinopsis: 'Jake Sully vive con su nueva familia en el planeta Pandora.',
-      duracionMinutos: 192,
-      imagenUrl: 'https://static.wikia.nocookie.net/doblaje/images/e/ed/AVATAR-El_Camino_del_Agua_p%C3%B3ster.jpg/revision/latest?cb=20221102143411&path-prefix=es',
-      generos: ['Acción', 'Ciencia Ficción', 'Aventura'],
-      formato: '3D',
-      idioma: 'Subtitulada',
-      ventasTotales: 1500
-    },
-    {
-      id: 2,
-      nombre: 'El Señor de los Anillos',
-      sinopsis: 'Un joven hobbit emprende un viaje para destruir un anillo único.',
-      duracionMinutos: 178,
-      imagenUrl: 'https://es.web.img2.acsta.net/c_310_420/medias/nmedia/18/89/67/45/20061512.jpg',
-      generos: ['Fantasía', 'Aventura'],
-      formato: '2D',
-      idioma: 'Castellano',
-      ventasTotales: 2300
-    },
-    {
-      id: 3,
-      nombre: 'Batman: El Caballero de la Noche',
-      sinopsis: 'Batman combate la amenaza del Guasón en Ciudad Gótica.',
-      duracionMinutos: 152,
-      imagenUrl: 'https://static.wikia.nocookie.net/doblaje/images/9/9c/Batman_el_Caballero_de_la_Noche.png/revision/latest/thumbnail/width/360/height/360?cb=20110602012240&path-prefix=es',
-      generos: ['Acción', 'Crimen', 'Drama'],
-      formato: '2D',
-      idioma: 'Subtitulada',
-      ventasTotales: 1800
-    },
-    {
-      id: 4,
-      nombre: 'Mi Vecino Totoro',
-      sinopsis: 'Dos hermanas entablan amistad con los espíritus del bosque.',
-      duracionMinutos: 86,
-      imagenUrl: 'https://images.cdn2.buscalibre.com/fit-in/660x660/aa/55/aa55c7aad7c5ef1bed42b6e3a4183c2d.jpg',
-      generos: ['Animación', 'Fantasía', 'Familiar'],
-      formato: '2D',
-      idioma: 'Castellano',
-      ventasTotales: 950
-    },
-    {
-      id: 99,
-      nombre: 'Dune: Parte Tres (Preventa)',
-      sinopsis: 'Próxima gran superproducción de ciencia ficción. Asegurá tus entradas antes del estreno oficial.',
-      duracionMinutos: 165,
-      generos: ['Ciencia Ficción', 'Aventura'],
-      formato: '2D',
-      idioma: 'Subtitulada',
-      imagenUrl: 'https://m.media-amazon.com/images/M/MV5BYjk1NjgwZDMtYzI5OS00Y2Q4LWI1NmItNTE5OGU2NDVmMTAxXkEyXkFqcGc@._V1_.jpg',
-      esProximamente: true,
-      enPreventa: true,
-      precioPreventa: 3200,
-      fechaEstreno: '2026-04-15',
-      ventasTotales: 0
-    }
-  ]);
+  private readonly peliculas = signal<Pelicula[]>([]);
+  private readonly resenias = signal<Resenia[]>([]);
+  private readonly productosCandy = signal<Producto[]>([]);
+  private readonly cupones = signal<Cupon[]>([]);
+  private readonly funciones = signal<Funcion[]>([]);
+  private readonly tickets = signal<Ticket[]>([]);
+  private readonly puntosUsuario = signal<number>(0);
+  private readonly creditoUsuario = signal<number>(0);
+  private readonly historialCanjes = signal<Canje[]>([]);
+  private readonly recompensas = signal<Recompensa[]>([]);
+  private readonly combosEspeciales = signal<ComboEspecial[]>([]);
+  private readonly logsAuditoria = signal<LogAuditoria[]>([]);
+  private readonly notificaciones = signal<Notificacion[]>([]);
 
-  private reseniasIniciales: Resenia[] = [
-    { id: 1, peliculaId: 1, usuarioNombre: 'Juan', estrellas: 5, comentario: 'Excelentes efectos 3D y banda sonora impresionante.', fecha: '2026-01-10' },
-    { id: 2, peliculaId: 1, usuarioNombre: 'María', estrellas: 4, comentario: 'Un poco larga pero visualmente es una joya.', fecha: '2026-01-12' },
-    { id: 3, peliculaId: 2, usuarioNombre: 'Carlos', estrellas: 5, comentario: 'Una obra maestra del cine de fantasía.', fecha: '2026-01-15' },
-    { id: 4, peliculaId: 2, usuarioNombre: 'Lucía', estrellas: 5, comentario: 'La vi 10 veces y me sigue emocionando como el primer día.', fecha: '2026-01-18' },
-    { id: 5, peliculaId: 3, usuarioNombre: 'Pedro', estrellas: 5, comentario: 'La actuación del Guasón es inolvidable. Subliminal.', fecha: '2026-01-20' },
-    { id: 6, peliculaId: 4, usuarioNombre: 'Sofía', estrellas: 4, comentario: 'Hermosa película para disfrutar en familia, muy tierna.', fecha: '2026-01-22' }
-  ];
+  readonly datosListos = signal(false);
 
-  private resenias = signal<Resenia[]>(this.obtenerReseniasDeStorage());
-
-  private productosCandy = signal<Producto[]>([
-    { id: 1, nombre: 'Pochoclos Grandes', precio: 3500, categoria: 'Pochoclos', imagenUrl: 'https://acdn-us.mitiendanube.com/stores/005/692/871/products/d_nq_np_2x_826480-mla84353844951_052025-f-4ab3dc7ab537e3d90417474011436925-640-0.webp' },
-    { id: 2, nombre: 'Gaseosa 500ml', precio: 1800, categoria: 'Bebidas', imagenUrl: 'https://www.casa-segal.com/wp-content/uploads/2020/03/coca-cola-500cc-almacen-gaseosas-casa-segal-mendoza-600x600.jpg' }
-  ]);
-
-  private cupones = signal<Cupon[]>([
-    { id: 1, codigo: 'BIENVENIDA20', porcentajeDescuento: 20, soloMayores50: false },
-    { id: 2, codigo: 'SENIOR50', porcentajeDescuento: 30, soloMayores50: true }
-  ]);
-
-  private salas = [1, 2, 3, 4];
-  private funciones = signal<Funcion[]>([]);
-
-  // Tickets y datos de usuario sincronizados con localStorage
-  private tickets = signal<Ticket[]>(this.obtenerTicketsDeStorage());
-  private puntosUsuario = signal<number>(this.obtenerPuntosDeStorage());
-  private creditoUsuario = signal<number>(this.obtenerCreditoDeStorage());
-  private historialCanjes = signal<Canje[]>(this.obtenerHistorialDeStorage());
-
-  private recompensas = signal<Recompensa[]>([
-    { id: 1, nombre: 'Entrada General Gratis', tipo: 'entrada', puntosRequeridos: 500 },
-    { id: 2, nombre: 'Pochoclo Grande Gratis', tipo: 'candy', puntosRequeridos: 150 },
-    { id: 3, nombre: 'Gaseosa 500ml Gratis', tipo: 'candy', puntosRequeridos: 100 }
-  ]);
-
-  private combosEspeciales = signal<ComboEspecial[]>([
-    {
-      id: 1,
-      nombre: 'Combo Cine En Pareja',
-      descripcion: '2 Entradas + 1 Pochoclo Grande + 2 Gaseosas',
-      precio: 8500
-    }
-  ]);
-
-  private logsAuditoria = signal<LogAuditoria[]>([
-    { id: 1, fechaHora: '2026-03-10 14:32', accion: 'INICIO_SISTEMA', usuario: 'admin@cine.com', detalle: 'Sistema inicializado correctamente.' }
-  ]);
+  peliculasMasVendidas = computed(() =>
+    [...this.peliculas()].sort((a, b) => b.ventasTotales - a.ventasTotales).slice(0, 3)
+  );
 
   constructor() {
-    this.cargarFuncionesDesdeSupabase();
+    void this.cargarDatosDesdeSupabase();
+    void this.cargarFuncionesDesdeSupabase();
   }
 
-  // --- MÉTODOS DE PERSISTENCIA LOCAL ---
-  private obtenerTicketsDeStorage(): Ticket[] {
-    const data = localStorage.getItem('tickets_db');
-    if (data) {
-      try { return JSON.parse(data); } catch (e) { console.error(e); }
-    }
-    return [
-      {
-        id: 1,
-        codigoQr: 'CINE-8823',
-        usuarioEmail: 'test@cine.com',
-        peliculaNombre: 'Avatar: El Camino del Agua',
-        frecuencia: 'Lunes 18:00hs',
-        fechaHoraFuncion: new Date(Date.now() + 86400000).toISOString(),
-        productosCandy: ['Pochoclos Grandes'],
-        montoTotal: 8000,
-        validadoEntrada: false,
-        validadoCandy: false,
-        estado: 'ACTIVO'
-      }
-    ];
-  }
+  async cargarDatosDesdeSupabase(): Promise<void> {
+    const uid = this.auth.sesion()?.user.id ?? null;
+    const email = this.auth.email() || null;
 
-  private guardarTicketsEnStorage(lista: Ticket[]) {
-    localStorage.setItem('tickets_db', JSON.stringify(lista));
-  }
+    const [
+      peliculasRes,
+      generosRes,
+      peliculaGenerosRes,
+      reseniasRes,
+      productosRes,
+      cuponesRes,
+      combosRes,
+      recompensasRes,
+      canjesRes,
+      logsRes,
+      ticketsRes,
+      notificacionesRes
+    ] = await Promise.all([
+      this.client.from('peliculas').select('*'),
+      this.client.from('generos').select('id, nombre'),
+      this.client.from('pelicula_generos').select('pelicula_id, genero_id'),
+      this.client.from('resenias').select('*'),
+      this.client.from('productos').select('*').eq('activo', true),
+      this.client.from('cupones').select('*').eq('activo', true),
+      this.client.from('combos_especiales').select('*').eq('activo', true),
+      this.client.from('recompensas').select('*').eq('activa', true),
+      this.client.from('canjes').select('*').order('fecha', { ascending: false }),
+      this.client.from('logs_auditoria').select('*').order('fecha_hora', { ascending: false }).limit(200),
+      this.client.from('tickets').select('*').order('fecha_venta', { ascending: false }),
+      uid
+        ? this.client.from('notificaciones').select('*').eq('usuario_id', uid).order('creado_en', { ascending: false })
+        : Promise.resolve({ data: [], error: null })
+    ]);
 
-  private obtenerReseniasDeStorage(): Resenia[] {
-    const data = localStorage.getItem('resenias_db');
-    if (data) {
-      try { return JSON.parse(data); } catch (e) { console.error(e); }
-    }
-    return this.reseniasIniciales;
-  }
-
-  private guardarReseniasEnStorage(lista: Resenia[]) {
-    localStorage.setItem('resenias_db', JSON.stringify(lista));
-  }
-
-  private obtenerPuntosDeStorage(): number {
-    const data = localStorage.getItem('puntos_db');
-    return data !== null ? Number(data) : 1200;
-  }
-
-  private guardarPuntosEnStorage(puntos: number) {
-    localStorage.setItem('puntos_db', puntos.toString());
-  }
-
-  private obtenerCreditoDeStorage(): number {
-    const data = localStorage.getItem('credito_db');
-    return data !== null ? Number(data) : 0;
-  }
-
-  private guardarCreditoEnStorage(credito: number) {
-    localStorage.setItem('credito_db', credito.toString());
-  }
-
-  private obtenerHistorialDeStorage(): Canje[] {
-    const data = localStorage.getItem('historial_canjes_db');
-    if (data) {
-      try { return JSON.parse(data); } catch (e) { console.error(e); }
-    }
-    return [];
-  }
-
-  private guardarHistorialDeStorage(historial: Canje[]) {
-    localStorage.setItem('historial_canjes_db', JSON.stringify(historial));
-  }
-  // -------------------------------------
-
-  async cargarFuncionesDesdeSupabase() {
-    const { data, error } = await this.supabase.from('funciones').select('*');
-    if (error) {
-      console.error('Error al recuperar funciones de Supabase:', error);
-      return;
+    const nombresGeneros = new Map<number, string>(
+      (generosRes.data ?? []).map((g: any) => [g.id, g.nombre])
+    );
+    const generosPorPelicula = new Map<number, string[]>();
+    for (const enlace of peliculaGenerosRes.data ?? []) {
+      const lista = generosPorPelicula.get(enlace.pelicula_id) ?? [];
+      const nombre = nombresGeneros.get(enlace.genero_id);
+      if (nombre) lista.push(nombre);
+      generosPorPelicula.set(enlace.pelicula_id, lista);
     }
 
-    if (data) {
-      const funcionesMapeadas: Funcion[] = data.map((f: any) => ({
+    this.peliculas.set(
+      (peliculasRes.data ?? []).map((p: any) => this.mapPelicula(p, generosPorPelicula.get(p.id) ?? []))
+    );
+
+    this.resenias.set(
+      (reseniasRes.data ?? []).map((r: any) => ({
+        id: r.id,
+        peliculaId: r.pelicula_id,
+        usuarioNombre: r.usuario_nombre ?? r.usuario_email ?? 'Usuario',
+        estrellas: r.estrellas,
+        comentario: r.comentario,
+        fecha: r.fecha ?? ''
+      }))
+    );
+
+    this.productosCandy.set(
+      (productosRes.data ?? []).map((p: any) => ({
+        id: p.id,
+        nombre: p.nombre,
+        precio: Number(p.precio),
+        categoria: p.categoria,
+        imagenUrl: p.imagen_url ?? ''
+      }))
+    );
+
+    this.cupones.set(
+      (cuponesRes.data ?? []).map((c: any) => ({
+        id: c.id,
+        codigo: c.codigo,
+        porcentajeDescuento: Number(c.porcentaje_descuento ?? c.porcentaje ?? 0),
+        soloMayores50: Boolean(c.solo_mayores50)
+      }))
+    );
+
+    this.combosEspeciales.set(
+      (combosRes.data ?? []).map((c: any) => ({
+        id: c.id,
+        nombre: c.nombre,
+        descripcion: c.descripcion ?? '',
+        precio: Number(c.precio),
+        imagenUrl: c.imagen_url ?? undefined
+      }))
+    );
+
+    this.recompensas.set(
+      (recompensasRes.data ?? []).map((r: any) => ({
+        id: r.id,
+        nombre: r.nombre,
+        tipo: r.tipo,
+        puntosRequeridos: r.puntos_requeridos
+      }))
+    );
+
+    this.historialCanjes.set(
+      (canjesRes.data ?? []).map((c: any) => ({
+        id: c.id,
+        usuarioEmail: c.usuario_email,
+        recompensaNombre: this.recompensas().find(r => r.id === c.recompensa_id)?.nombre ?? `Recompensa #${c.recompensa_id}`,
+        puntosUtilizados: c.puntos_utilizados,
+        fecha: c.fecha
+      }))
+    );
+
+    this.logsAuditoria.set(
+      (logsRes.data ?? []).map((l: any) => ({
+        id: l.id,
+        fechaHora: l.fecha_hora,
+        accion: l.accion,
+        usuario: l.usuario ?? l.usuario_email ?? 'sistema',
+        detalle: l.detalle
+      }))
+    );
+
+    this.tickets.set((ticketsRes.data ?? []).map((t: any) => this.mapTicket(t)));
+
+    this.notificaciones.set(
+      (notificacionesRes.data ?? []).map((n: any) => ({
+        id: n.id,
+        tipo: n.tipo,
+        titulo: n.titulo,
+        cuerpo: n.cuerpo ?? '',
+        leida: n.leida,
+        datos: n.datos ?? {},
+        creadoEn: n.creado_en
+      }))
+    );
+
+    if (uid || email) {
+      const [{ data: puntos }, { data: credito }] = await Promise.all([
+        this.client.rpc('saldo_puntos', { p_usuario_id: uid, p_email: email }),
+        this.client.rpc('saldo_credito', { p_usuario_id: uid, p_email: email })
+      ]);
+      this.puntosUsuario.set(Number(puntos ?? 0));
+      this.creditoUsuario.set(Number(credito ?? 0));
+    }
+
+    this.datosListos.set(true);
+  }
+
+  private mapPelicula(p: any, generos: string[]): Pelicula {
+    return {
+      id: p.id,
+      nombre: p.nombre ?? p.titulo,
+      sinopsis: p.sinopsis ?? '',
+      duracionMinutos: p.duracion_minutos,
+      imagenUrl: p.imagen_url ?? '',
+      generos,
+      formato: (p.formato ?? '2D') as Pelicula['formato'],
+      idioma: (p.idioma ?? 'Castellano') as Pelicula['idioma'],
+      ventasTotales: Number(p.ventas_totales ?? 0),
+      clasificacionEdad: Number(p.clasificacion_edad ?? 0),
+      esProximamente: p.estado === 'proximamente',
+      enPreventa: Boolean(p.preventa_activa),
+      precioPreventa: p.precio_preventa != null ? Number(p.precio_preventa) : undefined,
+      fechaEstreno: p.fecha_estreno ?? undefined
+    };
+  }
+
+  private mapTicket(t: any): Ticket {
+    const datos = t.datos ?? {};
+    const butacas = Array.isArray(datos.butacas) ? datos.butacas : [];
+    const candy = Array.isArray(datos.candy) ? datos.candy : [];
+    const combos = Array.isArray(datos.combos) ? datos.combos : [];
+    return {
+      id: t.id,
+      codigoQr: t.codigo_qr,
+      usuarioEmail: t.usuario_email,
+      peliculaNombre: this.peliculas().find(p => p.id === t.pelicula_id)?.nombre ?? datos.peliculaNombre ?? `Película #${t.pelicula_id}`,
+      peliculaId: t.pelicula_id,
+      funcionId: t.funcion_id ?? undefined,
+      frecuencia: datos.frecuencia ?? t.frecuencia ?? '',
+      fechaHoraFuncion: t.fecha_funcion ?? t.fecha_venta,
+      productosCandy: [...butacas.map((b: any) => b.etiqueta ?? `${b.fila}${b.numero}`), ...candy.map((c: any) => `${c.cantidad}x ${c.nombre}`), ...combos.map((c: any) => `${c.cantidad}x ${c.nombre}`)],
+      montoTotal: Number(t.monto_total),
+      validadoEntrada: Boolean(t.validado_entrada),
+      validadoCandy: Boolean(t.validado_candy),
+      estado: String(t.estado).toUpperCase() === 'CANCELADO' ? 'CANCELADO' : 'ACTIVO'
+    };
+  }
+
+  async cargarFuncionesDesdeSupabase(): Promise<void> {
+    const { data, error } = await this.client.from('funciones').select('*');
+    if (error || !data) return;
+
+    this.funciones.set(
+      data.map((f: any) => ({
         id: f.id,
         peliculaId: f.pelicula_id,
         salaId: f.sala_id,
-        dias: f.dias,
+        dias: f.dias ?? [],
         horaInicio: f.hora_inicio,
-        horaFin: f.hora_fin,
-        precio: f.precio,
-        formato: f.formato || '2D',        
-        idioma: f.idioma || 'Castellano'   
-      }));
-      this.funciones.set(funcionesMapeadas);
-    }
+        horaFin: f.hora_fin ?? '',
+        precio: Number(f.precio),
+        formato: f.formato ?? '2D',
+        idioma: f.idioma ?? 'Castellano'
+      }))
+    );
   }
-
-  peliculasMasVendidas = computed(() => {
-    return [...this.peliculas()]
-      .sort((a, b) => b.ventasTotales - a.ventasTotales)
-      .slice(0, 3);
-  });
 
   getPeliculas(): Pelicula[] { return this.peliculas(); }
   getPeliculasEnCartelera(): Pelicula[] { return this.peliculas().filter(p => !p.enPreventa && !p.esProximamente); }
-  getPeliculasEnPreventa(): Pelicula[] { return this.peliculas().filter(p => p.enPreventa === true); }
+  getPeliculasEnPreventa(): Pelicula[] { return this.peliculas().filter(p => p.enPreventa); }
+  getPeliculasProximas(): Pelicula[] { return this.peliculas().filter(p => p.esProximamente); }
+  getProductosCandy(): Producto[] { return this.productosCandy(); }
+  getCupones(): Cupon[] { return this.cupones(); }
+  getFunciones(): Funcion[] { return this.funciones(); }
+  getTickets(): Ticket[] { return this.tickets(); }
+  getPuntosUsuario(): number { return this.puntosUsuario(); }
+  getCreditoUsuario(): number { return this.creditoUsuario(); }
+  getRecompensas(): Recompensa[] { return this.recompensas(); }
+  getHistorialCanjes(): Canje[] { return this.historialCanjes(); }
+  getCombosEspeciales(): ComboEspecial[] { return this.combosEspeciales(); }
+  getLogsAuditoria(): LogAuditoria[] { return this.logsAuditoria(); }
+  getLogActividad(): LogAuditoria[] { return this.logsAuditoria(); }
+  getNotificaciones(): Notificacion[] { return this.notificaciones(); }
 
   obtenerGeneros(): string[] {
-    const todosLosGeneros = this.peliculas().flatMap(p => p.generos);
-    return Array.from(new Set(todosLosGeneros));
+    return Array.from(new Set(this.peliculas().flatMap(p => p.generos)));
   }
 
   obtenerReseniasPorPelicula(peliculaId: number) {
@@ -264,365 +303,324 @@ export class CineService {
     const promedio = lista.length > 0
       ? (lista.reduce((acc, r) => acc + r.estrellas, 0) / lista.length).toFixed(1)
       : 'Sin calificaciones';
-
     return { lista, promedio };
   }
 
-  agregarResenia(nuevaResenia: Omit<Resenia, 'id' | 'fecha'>) {
-    const reseniaCompleta: Resenia = {
-      ...nuevaResenia,
-      id: Date.now(),
-      fecha: new Date().toISOString().split('T')[0]
-    };
+  async agregarResenia(nuevaResenia: Omit<Resenia, 'id' | 'fecha'>): Promise<string> {
+    const uid = this.auth.sesion()?.user.id;
+    if (!uid) return 'Iniciá sesión para publicar una reseña.';
 
-    this.resenias.update(list => {
-      const nuevaLista = [...list, reseniaCompleta];
-      this.guardarReseniasEnStorage(nuevaLista);
-      return nuevaLista;
+    const { error } = await this.client.rpc('crear_resenia', {
+      p_pelicula_id: nuevaResenia.peliculaId,
+      p_usuario_id: uid,
+      p_estrellas: nuevaResenia.estrellas,
+      p_comentario: nuevaResenia.comentario
     });
+
+    if (error) return error.message;
+    await this.cargarDatosDesdeSupabase();
+    return 'Reseña publicada.';
   }
 
-  agregarTicket(nuevoTicket: Omit<Ticket, 'id' | 'validadoEntrada' | 'validadoCandy' | 'estado'>) {
-    const ticketCompleto: Ticket = {
-      ...nuevoTicket,
-      id: Date.now(),
-      validadoEntrada: false,
-      validadoCandy: false,
-      estado: 'ACTIVO'
-    };
+  async agregarTicket(nuevoTicket: Omit<Ticket, 'id' | 'validadoEntrada' | 'validadoCandy' | 'estado'>): Promise<{ exito: boolean; mensaje: string; codigoQr?: string; ticketId?: number }> {
+    const uid = this.auth.sesion()?.user.id ?? null;
+    const funcion = this.funciones().find(f => f.id === nuevoTicket.funcionId)
+      ?? this.funciones().find(f => nuevoTicket.frecuencia.includes(f.horaInicio));
+    const pelicula = this.peliculas().find(p => p.id === nuevoTicket.peliculaId)
+      ?? this.peliculas().find(p => p.nombre === nuevoTicket.peliculaNombre);
 
-    this.tickets.update(lista => {
-      const nuevaLista = [...lista, ticketCompleto];
-      this.guardarTicketsEnStorage(nuevaLista);
-      return nuevaLista;
+    const butacas = nuevoTicket.productosCandy
+      .filter(texto => /^[A-T]\d+$/.test(texto))
+      .map(texto => ({ fila: texto[0], numero: Number(texto.slice(1)) }));
+
+    const candy = this.productosCandy()
+      .map(producto => {
+        const match = nuevoTicket.productosCandy.find(texto => texto.includes(producto.nombre));
+        const cantidad = match ? Number(match.split('x')[0]) || 0 : 0;
+        return { productoId: producto.id, cantidad };
+      })
+      .filter(item => item.cantidad > 0);
+
+    const combos = this.combosEspeciales()
+      .map(combo => {
+        const match = nuevoTicket.productosCandy.find(texto => texto.includes(combo.nombre));
+        const cantidad = match ? Number(match.split('x')[0]) || 0 : 0;
+        return { comboId: combo.id, cantidad };
+      })
+      .filter(item => item.cantidad > 0);
+
+    const { data, error } = await this.client.rpc('registrar_venta', {
+      p_datos: {
+        usuarioId: uid ?? undefined,
+        usuarioEmail: nuevoTicket.usuarioEmail,
+        peliculaId: pelicula?.id,
+        funcionId: funcion?.id,
+        butacas,
+        candy,
+        combos,
+        metodoPago: nuevoTicket.metodoPago ?? 'efectivo',
+        frecuencia: nuevoTicket.frecuencia,
+        datos: { frecuencia: nuevoTicket.frecuencia, peliculaNombre: nuevoTicket.peliculaNombre }
+      }
     });
-    
-    this.acumularPuntos(nuevoTicket.montoTotal);
 
-    this.registrarLog(
-      'COMPRA_TICKET',
-      nuevoTicket.usuarioEmail,
-      `Compra realizada: ${nuevoTicket.peliculaNombre} - QR: ${nuevoTicket.codigoQr}`
-    );
+    if (error) return { exito: false, mensaje: error.message };
+    const resultado: any = data;
+    if (!resultado?.ok) return { exito: false, mensaje: resultado?.mensaje ?? 'No se pudo registrar la venta.' };
 
-    return ticketCompleto;
+    await this.cargarDatosDesdeSupabase();
+    await this.cargarFuncionesDesdeSupabase();
+    return {
+      exito: true,
+      mensaje: resultado.mensaje,
+      codigoQr: resultado.codigo_qr,
+      ticketId: Number(resultado.ticket_id)
+    };
   }
-
-  getProductosCandy = (): Producto[] => this.productosCandy();
-  getCupones = (): Cupon[] => this.cupones();
-  getFunciones = (): Funcion[] => this.funciones();
-  getTickets = (): Ticket[] => this.tickets();
-  getPuntosUsuario = (): number => this.puntosUsuario();
-  getRecompensas = (): Recompensa[] => this.recompensas();
-  getHistorialCanjes = (): Canje[] => this.historialCanjes();
-  getCombosEspeciales = (): ComboEspecial[] => this.combosEspeciales();
-  getLogsAuditoria = (): LogAuditoria[] => this.logsAuditoria();
-  getCreditoUsuario = (): number => this.creditoUsuario();
-  getLogActividad = (): LogAuditoria[] => this.logsAuditoria();
 
   getReporteFacturacionDiaria() {
-    const ticketsActivos = this.tickets().filter(t => t.estado !== 'CANCELADO');
-    const reporteMap: { [fecha: string]: { entradasVendidas: number; totalFacturado: number } } = {};
-
-    ticketsActivos.forEach(ticket => {
-      const fecha = ticket.fechaHoraFuncion ? ticket.fechaHoraFuncion.split('T')[0] : 'Sin Fecha';
-      if (!reporteMap[fecha]) {
-        reporteMap[fecha] = { entradasVendidas: 0, totalFacturado: 0 };
-      }
-      reporteMap[fecha].entradasVendidas += 1;
-      reporteMap[fecha].totalFacturado += ticket.montoTotal || 0;
-    });
-
-    return Object.keys(reporteMap).map(fecha => ({
-      fecha,
-      entradasVendidas: reporteMap[fecha].entradasVendidas,
-      totalFacturado: reporteMap[fecha].totalFacturado
-    })).sort((a, b) => b.fecha.localeCompare(a.fecha));
+    const mapa: Record<string, { entradasVendidas: number; totalFacturado: number }> = {};
+    for (const ticket of this.tickets().filter(t => t.estado !== 'CANCELADO')) {
+      const fecha = (ticket.fechaHoraFuncion ?? '').split('T')[0] || 'Sin fecha';
+      mapa[fecha] ??= { entradasVendidas: 0, totalFacturado: 0 };
+      mapa[fecha].entradasVendidas += 1;
+      mapa[fecha].totalFacturado += ticket.montoTotal || 0;
+    }
+    return Object.entries(mapa)
+      .map(([fecha, datos]) => ({ fecha, ...datos }))
+      .sort((a, b) => b.fecha.localeCompare(a.fecha));
   }
 
-  exportarExcelReal() {
-    const reporte = this.getReporteFacturacionDiaria();
-    let csvContent = "data:text/csv;charset=utf-8,Fecha,Entradas Vendidas,Total Facturado\r\n";
-    
-    reporte.forEach(row => {
-      csvContent += `${row.fecha},${row.entradasVendidas},$${row.totalFacturado}\r\n`;
-    });
+  getPeliculasMasVistasSemana() {
+    return this.contarPeliculasPorPeriodo(7);
+  }
 
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", "reporte_facturacion.csv");
+  getPeliculasMasVistasMes() {
+    return this.contarPeliculasPorPeriodo(30);
+  }
+
+  private contarPeliculasPorPeriodo(dias: number) {
+    const limite = Date.now() - dias * 24 * 60 * 60 * 1000;
+    const conteo = new Map<string, number>();
+    for (const ticket of this.tickets()) {
+      if (new Date(ticket.fechaHoraFuncion).getTime() >= limite) {
+        conteo.set(ticket.peliculaNombre, (conteo.get(ticket.peliculaNombre) ?? 0) + 1);
+      }
+    }
+    return Array.from(conteo, ([pelicula, cantidad]) => ({ pelicula, cantidad })).sort((a, b) => b.cantidad - a.cantidad);
+  }
+
+  getProductosCandyMasVendido() {
+    const conteo = new Map<string, number>();
+    for (const ticket of this.tickets()) {
+      for (const producto of ticket.productosCandy) {
+        if (/^\d+x /.test(producto)) {
+          conteo.set(producto, (conteo.get(producto) ?? 0) + 1);
+        }
+      }
+    }
+    const [nombre, cantidad] = Array.from(conteo).sort((a, b) => b[1] - a[1])[0] ?? ['Sin datos', 0];
+    return { nombre, cantidad };
+  }
+
+  exportarExcelReal(): void {
+    const reporte = this.getReporteFacturacionDiaria();
+    let csv = 'data:text/csv;charset=utf-8,Fecha,Entradas Vendidas,Total Facturado\r\n';
+    reporte.forEach(row => { csv += `${row.fecha},${row.entradasVendidas},$${row.totalFacturado}\r\n`; });
+    const link = document.createElement('a');
+    link.href = encodeURI(csv);
+    link.download = 'reporte_facturacion.csv';
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-
-    this.registrarLog('EXPORTAR_EXCEL', 'admin@cine.com', 'Exportación de reporte de facturación a formato CSV/Excel.');
+    void this.registrarLog('EXPORTAR_EXCEL', 'Reporte de facturación exportado a CSV.');
   }
 
-  exportarPDFReal() {
+  exportarPDFReal(): void {
     const reporte = this.getReporteFacturacionDiaria();
-    let contenidoHtml = `
-      <h2 style="font-family: sans-serif; color: #333;">Reporte de Facturación - Cine</h2>
-      <table border="1" style="width:100%; border-collapse:collapse; font-family: sans-serif; text-align: left;">
-        <tr style="background-color: #f2f2f2;">
-          <th style="padding: 8px;">Fecha</th>
-          <th style="padding: 8px;">Entradas Vendidas</th>
-          <th style="padding: 8px;">Total Facturado</th>
-        </tr>`;
-    
-    reporte.forEach(r => {
-      contenidoHtml += `<tr>
-        <td style="padding: 8px;">${r.fecha}</td>
-        <td style="padding: 8px;">${r.entradasVendidas}</td>
-        <td style="padding: 8px;">$${r.totalFacturado}</td>
-      </tr>`;
-    });
-    contenidoHtml += `</table>`;
-
     const ventana = window.open('', '', 'height=600,width=800');
-    if (ventana) {
-      ventana.document.write('<html><head><title>Reporte PDF</title></head><body>');
-      ventana.document.write(contenidoHtml);
-      ventana.document.write('</body></html>');
-      ventana.document.close();
-      ventana.print();
-    }
-
-    this.registrarLog('EXPORTAR_PDF', 'admin@cine.com', 'Exportación de reporte de facturación a PDF.');
+    if (!ventana) return;
+    ventana.document.write('<html><head><title>Reporte PDF</title></head><body>');
+    ventana.document.write('<h2>Reporte de Facturación - CineApp</h2>');
+    ventana.document.write('<table border="1" style="border-collapse:collapse;width:100%"><tr><th>Fecha</th><th>Entradas</th><th>Total</th></tr>');
+    reporte.forEach(r => ventana.document.write(`<tr><td>${r.fecha}</td><td>${r.entradasVendidas}</td><td>$${r.totalFacturado}</td></tr>`));
+    ventana.document.write('</table></body></html>');
+    ventana.document.close();
+    ventana.print();
+    void this.registrarLog('EXPORTAR_PDF', 'Reporte de facturación exportado a PDF.');
   }
 
-  registrarLog(accion: string, usuario: string, detalle: string) {
-    const nuevoLog: LogAuditoria = {
-      id: Date.now(),
-      fechaHora: new Date().toISOString().replace('T', ' ').substring(0, 19),
-      accion,
-      usuario,
-      detalle
-    };
-    this.logsAuditoria.update(logs => [nuevoLog, ...logs]);
-  }
-
-  descontarCredito(monto: number) {
-    this.creditoUsuario.update(c => {
-      const nuevo = Math.max(0, c - monto);
-      this.guardarCreditoEnStorage(nuevo);
-      return nuevo;
+  async registrarLog(accion: string, detalle: string, datos: Record<string, unknown> = {}): Promise<void> {
+    await this.client.rpc('auditar', {
+      p_accion: accion,
+      p_detalle: detalle,
+      p_usuario_id: this.auth.sesion()?.user.id ?? null,
+      p_usuario_email: this.auth.email() || null,
+      p_datos: datos
     });
+    await this.cargarDatosDesdeSupabase();
   }
 
-  cancelarReserva(ticketId: number, usuarioEmail: string): { exito: boolean; mensaje: string } {
+  descontarCredito(monto: number): void {
+    this.creditoUsuario.update(c => Math.max(0, c - monto));
+  }
+
+  async cancelarReserva(ticketId: number, usuarioEmail: string): Promise<{ exito: boolean; mensaje: string }> {
     const ticket = this.tickets().find(t => t.id === ticketId);
     if (!ticket) return { exito: false, mensaje: 'Ticket no encontrado.' };
 
-    if (ticket.estado === 'CANCELADO') {
-      return { exito: false, mensaje: 'El ticket ya se encuentra cancelado.' };
-    }
+    const { data, error } = await this.client.rpc('cancelar_ticket', { p_codigo_qr: ticket.codigoQr });
+    if (error) return { exito: false, mensaje: error.message };
+    const resultado: any = data;
+    if (!resultado?.ok) return { exito: false, mensaje: resultado?.mensaje ?? 'No se pudo cancelar.' };
 
-    const horaFuncion = new Date(ticket.fechaHoraFuncion).getTime();
-    const ahora = new Date().getTime();
-    const diferenciaHoras = (horaFuncion - ahora) / (1000 * 60 * 60);
+    await this.cargarDatosDesdeSupabase();
+    return { exito: true, mensaje: resultado.mensaje ?? `Reserva cancelada. Crédito acreditado a ${usuarioEmail}.` };
+  }
 
-    if (diferenciaHoras < 2) {
-      return { exito: false, mensaje: 'No podés cancelar con menos de 2 horas de anticipación a la función.' };
-    }
+  async actualizarPorcentajeCupon(cuponId: number, nuevoPorcentaje: number): Promise<boolean> {
+    const { error } = await this.client
+      .from('cupones')
+      .update({ porcentaje_descuento: nuevoPorcentaje, porcentaje: nuevoPorcentaje })
+      .eq('id', cuponId);
+    if (!error) await this.cargarDatosDesdeSupabase();
+    void this.registrarLog('MODIFICACION_CUPON', `Modificó descuento del cupón #${cuponId} a ${nuevoPorcentaje}%.`);
+    return !error;
+  }
 
-    this.tickets.update(lista => {
-      const actualizados = lista.map(t => t.id === ticketId ? { ...t, estado: 'CANCELADO' as const } : t);
-      this.guardarTicketsEnStorage(actualizados);
-      return actualizados;
+  async crearCupon(codigo: string, porcentaje: number, soloMayores50: boolean): Promise<boolean> {
+    const { error } = await this.client.from('cupones').insert({
+      codigo,
+      porcentaje,
+      porcentaje_descuento: porcentaje,
+      solo_mayores50: soloMayores50,
+      tipo: 'promocion',
+      activo: true
     });
+    if (!error) await this.cargarDatosDesdeSupabase();
+    void this.registrarLog('CREACION_CUPON', `Creó el cupón ${codigo} con ${porcentaje}% de descuento.`);
+    return !error;
+  }
 
-    this.creditoUsuario.update(c => {
-      const nuevo = c + ticket.montoTotal;
-      this.guardarCreditoEnStorage(nuevo);
-      return nuevo;
+  async agregarProductoCandy(producto: Producto): Promise<boolean> {
+    const { error } = await this.client.from('productos').insert({
+      nombre: producto.nombre,
+      precio: producto.precio,
+      categoria: producto.categoria,
+      imagen_url: producto.imagenUrl,
+      activo: true
     });
-
-    this.registrarLog('CANCELACIÓN_RESERVA', usuarioEmail, `Cancelación de ticket #${ticket.id}. Crédito acreditado: $${ticket.montoTotal}`);
-
-    return { exito: true, mensaje: `Reserva cancelada. Se han acreditado $${ticket.montoTotal} de saldo en tu perfil.` };
-  }
-
-  actualizarPorcentajeCupon(cuponId: number, nuevoPorcentaje: number, usuarioAdmin: string = 'admin@cine.com') {
-    this.cupones.update(lista =>
-      lista.map(c => (c.id === cuponId ? { ...c, porcentajeDescuento: nuevoPorcentaje } : c))
-    );
-    this.registrarLog('MODIFICACION_CUPON', usuarioAdmin, `Modificó descuento del cupón #${cuponId} a ${nuevoPorcentaje}%`);
-  }
-
-  crearCupon(codigo: string, porcentaje: number, soloMayores50: boolean, usuarioAdmin: string = 'admin@cine.com') {
-    const nuevo: Cupon = { id: Date.now(), codigo, porcentajeDescuento: porcentaje, soloMayores50 };
-    this.cupones.update(lista => [...lista, nuevo]);
-    this.registrarLog('CREACION_CUPON', usuarioAdmin, `Creó el cupón ${codigo} con ${porcentaje}% de descuento.`);
-  }
-
-  agregarProductoCandy(producto: Producto, usuarioAdmin: string = 'admin@cine.com') {
-    this.productosCandy.update(lista => [...lista, producto]);
-    this.registrarLog('CREACION_PRODUCTO_CANDY', usuarioAdmin, `Agregó producto: ${producto.nombre}`);
+    if (!error) await this.cargarDatosDesdeSupabase();
+    void this.registrarLog('CREACION_PRODUCTO_CANDY', `Agregó producto: ${producto.nombre}`);
+    return !error;
   }
 
   async crearFuncionAutomatica(
-    peliculaId: number, 
-    dias: string[], 
-    horaInicio: string, 
-    precio: number, 
-    formato: string = '2D', 
-    idioma: string = 'Castellano', 
-    usuarioAdmin: string = 'admin@cine.com'
+    peliculaId: number,
+    dias: string[],
+    horaInicio: string,
+    precio: number,
+    formato = '2D',
+    idioma = 'Castellano'
   ): Promise<{ exito: boolean; mensaje: string }> {
-    const pelicula = this.peliculas().find(p => p.id === peliculaId);
-    if (!pelicula) return { exito: false, mensaje: 'Película no encontrada' };
-
-    const [horas, minutos] = horaInicio.split(':').map(Number);
-    const inicioEnMinutos = horas * 60 + minutos;
-    const finEnMinutos = inicioEnMinutos + pelicula.duracionMinutos + 30;
-
-    for (const sala of this.salas) {
-      const tieneSolapamiento = this.funciones().some(f => {
-        if (f.salaId !== sala) return false;
-        const diasCoincidentes = f.dias.some(d => dias.includes(d));
-        if (!diasCoincidentes) return false;
-
-        const [fHoraIni, fMinIni] = f.horaInicio.split(':').map(Number);
-        const [fHoraFin, fMinFin] = f.horaFin.split(':').map(Number);
-        const fIniMin = fHoraIni * 60 + fMinIni;
-        const fFinMin = fHoraFin * 60 + fMinFin;
-
-        return Math.max(inicioEnMinutos, fIniMin) < Math.min(finEnMinutos, fFinMin);
-      });
-
-      if (!tieneSolapamiento) {
-        const horaFinStr = `${Math.floor(finEnMinutos / 60).toString().padStart(2, '0')}:${(finEnMinutos % 60).toString().padStart(2, '0')}`;
-        
-        const payloadSupabase = {
-          pelicula_id: peliculaId,
-          sala_id: sala,
-          dias: dias,
-          hora_inicio: horaInicio,
-          hora_fin: horaFinStr,
-          precio: precio,
-          formato: formato,
-          idioma: idioma
-        };
-
-        const { data, error } = await this.supabase
-          .from('funciones')
-          .insert([payloadSupabase])
-          .select();
-
-        if (error) {
-          console.error('Error guardando la función en Supabase:', error);
-          return { exito: false, mensaje: 'Error al persistir la función en la base de datos.' };
-        }
-
-        if (data && data.length > 0) {
-          const nuevaFuncion: Funcion = {
-            id: data[0].id,
-            peliculaId,
-            salaId: sala,
-            dias,
-            horaInicio,
-            horaFin: horaFinStr,
-            precio,
-            formato, 
-            idioma   
-          };
-          this.funciones.update(l => [...l, nuevaFuncion]);
-          this.registrarLog('CREACION_FUNCION', usuarioAdmin, `Creó función para ${pelicula.nombre} en Sala ${sala}`);
-          return { exito: true, mensaje: `Función asignada automáticamente a la Sala ${sala}` };
-        }
-      }
-    }
-    return { exito: false, mensaje: 'No hay salas disponibles en los días y horarios seleccionados.' };
-  }
-
-  validarCodigoQr(codigo: string, tipo: 'entrada' | 'candy', empleadoEmail: string = 'empleado@cine.com'): { exito: boolean; mensaje: string } {
-    const listaActual = this.tickets();
-    const ticket = listaActual.find(t => t.codigoQr.toLowerCase() === codigo.trim().toLowerCase());
-    
-    if (!ticket) return { exito: false, mensaje: 'Código QR no encontrado.' };
-    if (ticket.estado === 'CANCELADO') return { exito: false, mensaje: 'Entrada DENEGADA: La reserva fue cancelada.' };
-
-    if (tipo === 'entrada') {
-      if (ticket.validadoEntrada) return { exito: false, mensaje: 'Entrada DENEGADA: El QR ya fue utilizado.' };
-      
-      this.tickets.update(lista => {
-        const actualizados = lista.map(t => t.id === ticket.id ? { ...t, validadoEntrada: true } : t);
-        this.guardarTicketsEnStorage(actualizados);
-        return actualizados;
-      });
-
-      this.registrarLog('VALIDACION_QR_ENTRADA', empleadoEmail, `Validó entrada QR ${ticket.codigoQr} (${ticket.peliculaNombre})`);
-      return { exito: true, mensaje: `Entrada VALIDADA para ${ticket.peliculaNombre}.` };
-    } else {
-      if (ticket.validadoCandy) return { exito: false, mensaje: 'Candy Bar DENEGADO: El pedido ya fue entregado.' };
-      
-      this.tickets.update(lista => {
-        const actualizados = lista.map(t => t.id === ticket.id ? { ...t, validadoCandy: true } : t);
-        this.guardarTicketsEnStorage(actualizados);
-        return actualizados;
-      });
-
-      this.registrarLog('VALIDACION_QR_CANDY', empleadoEmail, `Entregó pedido Candy QR ${ticket.codigoQr}`);
-      
-      const detalleCandy = ticket.productosCandy.length > 0 
-        ? ticket.productosCandy.join(', ') 
-        : 'Sin productos de Candy Bar seleccionados';
-
-      return { exito: true, mensaje: `Candy Bar ENTREGADO: ${detalleCandy}.` };
-    }
-  }
-
-  acumularPuntos(montoGastado: number) {
-    this.puntosUsuario.update(p => {
-      const nuevo = p + Math.floor(montoGastado);
-      this.guardarPuntosEnStorage(nuevo);
-      return nuevo;
+    const { data, error } = await this.client.rpc('crear_funcion_segura', {
+      p_datos: { peliculaId, dias, horaInicio, precio, formato, idioma }
     });
+    if (error) return { exito: false, mensaje: error.message };
+    const resultado: any = data;
+    if (!resultado?.ok) return { exito: false, mensaje: resultado?.mensaje ?? 'No se pudo crear la función.' };
+    await this.cargarFuncionesDesdeSupabase();
+    return { exito: true, mensaje: resultado.mensaje };
   }
 
-  canjearRecompensa(recompensaId: number, usuarioEmail: string): { exito: boolean; mensaje: string } {
-    const recompensa = this.recompensas().find(r => r.id === recompensaId);
-    if (!recompensa) return { exito: false, mensaje: 'Recompensa no encontrada.' };
-
-    if (this.puntosUsuario() < recompensa.puntosRequeridos) {
-      return { exito: false, mensaje: 'Puntos insuficientes para realizar este canje.' };
-    }
-
-    this.puntosUsuario.update(p => {
-      const nuevo = p - recompensa.puntosRequeridos;
-      this.guardarPuntosEnStorage(nuevo);
-      return nuevo;
-    });
-
-    const nuevoCanje: Canje = {
-      id: Date.now(),
-      usuarioEmail,
-      recompensaNombre: recompensa.nombre,
-      puntosUtilizados: recompensa.puntosRequeridos,
-      fecha: new Date().toISOString().split('T')[0]
+  async validarCodigoQr(codigo: string, tipo: 'entrada' | 'candy'): Promise<{ exito: boolean; mensaje: string }> {
+    const { data, error } = await this.client.rpc('validar_qr', { p_codigo: codigo.trim(), p_tipo: tipo });
+    if (error) return { exito: false, mensaje: error.message };
+    const resultado: any = data;
+    await this.cargarDatosDesdeSupabase();
+    return {
+      exito: Boolean(resultado?.ok),
+      mensaje: resultado?.mensaje ?? 'Código no encontrado.'
     };
+  }
 
-    this.historialCanjes.update(h => {
-      const nuevoHistorial = [nuevoCanje, ...h];
-      this.guardarHistorialDeStorage(nuevoHistorial);
-      return nuevoHistorial;
+  acumularPuntos(montoGastado: number): void {
+    this.puntosUsuario.update(p => p + Math.floor(montoGastado));
+  }
+
+  async canjearRecompensa(recompensaId: number): Promise<{ exito: boolean; mensaje: string }> {
+    const { data, error } = await this.client.rpc('canjear_recompensa', { p_recompensa_id: recompensaId });
+    if (error) return { exito: false, mensaje: error.message };
+    const resultado: any = data;
+    if (!resultado?.ok) return { exito: false, mensaje: resultado?.mensaje ?? 'No se pudo canjear.' };
+    await this.cargarDatosDesdeSupabase();
+    return {
+      exito: true,
+      mensaje: `${resultado.mensaje} Código: ${resultado.codigo}`
+    };
+  }
+
+  async actualizarPuntosRecompensa(recompensaId: number, nuevosPuntos: number): Promise<boolean> {
+    const { error } = await this.client
+      .from('recompensas')
+      .update({ puntos_requeridos: nuevosPuntos })
+      .eq('id', recompensaId);
+    if (!error) await this.cargarDatosDesdeSupabase();
+    void this.registrarLog('MODIFICACION_RECOMPENSA', `Actualizó costo de recompensa #${recompensaId} a ${nuevosPuntos} puntos.`);
+    return !error;
+  }
+
+  async crearComboEspecial(nombre: string, descripcion: string, precio: number): Promise<boolean> {
+    const { error } = await this.client.from('combos_especiales').insert({
+      nombre,
+      descripcion,
+      precio,
+      activo: true
     });
-
-    this.registrarLog('CANJE_PUNTOS', usuarioEmail, `Canjeó recompensa: ${recompensa.nombre}`);
-    return { exito: true, mensaje: `¡Canjeaste exitosamente: ${recompensa.nombre}!` };
+    if (!error) await this.cargarDatosDesdeSupabase();
+    void this.registrarLog('CREACION_COMBO', `Creó nuevo combo especial: ${nombre}`);
+    return !error;
   }
 
-  actualizarPuntosRecompensa(recompensaId: number, nuevosPuntos: number, usuarioAdmin: string = 'admin@cine.com') {
-    this.recompensas.update(lista =>
-      lista.map(r => r.id === recompensaId ? { ...r, puntosRequeridos: nuevosPuntos } : r)
-    );
-    this.registrarLog('MODIFICACION_RECOMPENSA', usuarioAdmin, `Actualizó costo de recompensa #${recompensaId} a ${nuevosPuntos} puntos`);
+  async actualizarConfiguracionPreventa(peliculaId: number, activa: boolean, precio: number, fechaEstreno: string): Promise<boolean> {
+    const { error } = await this.client.from('peliculas').update({
+      preventa_activa: activa,
+      precio_preventa: precio,
+      fecha_estreno: fechaEstreno
+    }).eq('id', peliculaId);
+    if (!error) await this.cargarDatosDesdeSupabase();
+    void this.registrarLog('CONFIGURACION_PREVENTA', `Configuró preventa de la película #${peliculaId}.`);
+    return !error;
   }
 
-  crearComboEspecial(nombre: string, descripcion: string, precio: number, usuarioAdmin: string = 'admin@cine.com') {
-    const nuevoCombo: ComboEspecial = { id: Date.now(), nombre, descripcion, precio };
-    this.combosEspeciales.update(lista => [...lista, nuevoCombo]);
-    this.registrarLog('CREACION_COMBO', usuarioAdmin, `Creó nuevo combo especial: ${nombre}`);
+  async activarAlertaEstreno(peliculaId: number): Promise<string> {
+    const uid = this.auth.sesion()?.user.id;
+    if (!uid) return 'Iniciá sesión para recibir alertas de estreno.';
+
+    const perfil = this.auth.perfil();
+    const alertas = new Set(perfil?.alertas_estreno ?? []);
+    alertas.add(peliculaId);
+
+    const { error } = await this.client
+      .from('perfiles')
+      .update({ alertas_estreno: Array.from(alertas) })
+      .eq('id', uid);
+
+    if (error) return error.message;
+    await this.auth.cargarPerfil();
+    return 'Alerta activada. Te avisaremos cuando entre en preventa.';
+  }
+
+  async enviarPropuesta(titulo: string, sinopsis: string, motivo: string): Promise<string> {
+    const uid = this.auth.sesion()?.user.id;
+    if (!uid) return 'Iniciá sesión para enviar una propuesta.';
+
+    const { error } = await this.client.rpc('crear_propuesta', {
+      p_titulo: titulo,
+      p_sinopsis: sinopsis,
+      p_motivo: motivo,
+      p_usuario_id: uid
+    });
+    return error?.message ?? 'Propuesta enviada. Gracias por tu sugerencia.';
   }
 }

@@ -46,7 +46,8 @@ export class AdminComponent implements OnInit {
   precioEspecialPreventa = 3200;
   fechaInicioPreventaStr = '';
 
-  ngOnInit() {
+  async ngOnInit() {
+    await this.cineService.cargarDatosDesdeSupabase();
     this.cargarProductos();
   }
 
@@ -111,7 +112,7 @@ export class AdminComponent implements OnInit {
     this.productosCandy = this.cineService.getProductosCandy();
   }
 
-  crearProductoCandy() {
+  async crearProductoCandy() {
     if (!this.nuevoProductoNombre.trim() || this.nuevoProductoPrecio <= 0) {
       alert('Ingresa un nombre y un precio válido.');
       return;
@@ -125,25 +126,25 @@ export class AdminComponent implements OnInit {
       imagenUrl: 'https://via.placeholder.com/150'
     };
 
-    this.cineService.agregarProductoCandy(nuevoProd);
+    await this.cineService.agregarProductoCandy(nuevoProd);
     this.cargarProductos();
 
     this.nuevoProductoNombre = '';
     this.nuevoProductoPrecio = 0;
   }
 
-  guardarCupon() {
+  async guardarCupon() {
     if (!this.nuevoCodigo.trim()) return;
-    this.cineService.crearCupon(this.nuevoCodigo.trim().toUpperCase(), this.nuevoPorcentaje, this.soloMayores50);
+    await this.cineService.crearCupon(this.nuevoCodigo.trim().toUpperCase(), this.nuevoPorcentaje, this.soloMayores50);
     this.nuevoCodigo = '';
     this.nuevoPorcentaje = 20;
     this.soloMayores50 = false;
   }
 
-  modificarDescuento(cuponId: number, evento: Event) {
+  async modificarDescuento(cuponId: number, evento: Event) {
     const valor = Number((evento.target as HTMLInputElement).value);
     if (!isNaN(valor)) {
-      this.cineService.actualizarPorcentajeCupon(cuponId, valor);
+      await this.cineService.actualizarPorcentajeCupon(cuponId, valor);
     }
   }
 
@@ -182,20 +183,20 @@ export class AdminComponent implements OnInit {
     }
   }
 
-  modificarPuntosRecompensa(recompensaId: number, evento: Event) {
+  async modificarPuntosRecompensa(recompensaId: number, evento: Event) {
     const puntos = Number((evento.target as HTMLInputElement).value);
     if (!isNaN(puntos) && puntos > 0) {
-      this.cineService.actualizarPuntosRecompensa(recompensaId, puntos);
+      await this.cineService.actualizarPuntosRecompensa(recompensaId, puntos);
     }
   }
 
-  crearCombo() {
+  async crearCombo() {
     if (!this.nuevoComboNombre.trim() || this.nuevoComboPrecio <= 0) {
       alert('Ingresa un nombre y un precio válido para el combo.');
       return;
     }
 
-    this.cineService.crearComboEspecial(
+    await this.cineService.crearComboEspecial(
       this.nuevoComboNombre,
       this.nuevoComboDescripcion,
       this.nuevoComboPrecio
@@ -206,15 +207,18 @@ export class AdminComponent implements OnInit {
     this.nuevoComboPrecio = 0;
   }
 
-  configurarPreventa() {
+  async configurarPreventa() {
     if (!this.peliculaPreventaId || this.precioEspecialPreventa <= 0 || !this.fechaInicioPreventaStr) {
       alert('Por favor complete todos los datos de preventa.');
       return;
     }
 
-    const exito = typeof (this.cineService as any).actualizarConfiguracionPreventa === 'function'
-      ? (this.cineService as any).actualizarConfiguracionPreventa(Number(this.peliculaPreventaId), true, this.precioEspecialPreventa, this.fechaInicioPreventaStr)
-      : true;
+    const exito = await this.cineService.actualizarConfiguracionPreventa(
+      Number(this.peliculaPreventaId),
+      true,
+      this.precioEspecialPreventa,
+      this.fechaInicioPreventaStr
+    );
 
     if (exito !== false) {
       alert('¡Preventa configurada correctamente para la película!');
